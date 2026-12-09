@@ -1,10 +1,15 @@
-import { beforeAll, describe, expect, it } from "vitest";
+import bcrypt from "bcryptjs";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { loginThrottle } from "../../src/backend/lib/login-throttle";
 import { User } from "../../src/backend/models";
 import { InvoiceService } from "../../src/backend/services/invoice.service";
 import { OrderService } from "../../src/backend/services/order.service";
 import { hashPassword, signToken, verifyOrRefreshToken } from "../../src/lib/auth";
 import { loginAction } from "../../src/backend/actions/auth.actions";
-import { AuthService } from "../../src/backend/services/auth.service";
+import {
+  AuthService,
+  LoginThrottledError,
+} from "../../src/backend/services/auth.service";
 import { UserRole } from "../../src/lib/definitions";
 import { setupTestDatabase } from "../helpers/db.setup";
 
@@ -123,6 +128,97 @@ describe("Integration - Auth Service & Server Actions", () => {
       const [payment] = await InvoiceService.getPayments(invoice.invoiceId);
       expect(payment.user?.username).toBeDefined();
       expect(payment.user).not.toHaveProperty("passwordHash");
+    });
+  });
+
+  describe("login protection", () => {
+    // The throttle is shared by the whole process, so no test may leave a lock behind.
+    beforeEach(() => loginThrottle.reset());
+    afterEach(() => {
+      loginThrottle.reset();
+      vi.restoreAllMocks();
+    });
+
+    const failTimes = async (times: number, username = "admin", ip = "1.1.1.1") => {
+      for (let i = 0; i < times; i++) {
+        await expect(AuthService.login(username, "wrongpass", ip)).rejects.toThrow(
+          "Invalid email or password",
+        );
+      }
+    };
+
+    it("runs one bcrypt comparison for an unknown username, so response time doesn't reveal which usernames exist", async () => {
+      const compare = vi.spyOn(bcrypt, "compare");
+
+      await expect(AuthService.login("nobody-here", "whatever")).rejects.toThrow(
+        "Invalid email or password",
+      );
+
+      expect(compare).toHaveBeenCalledTimes(1);
+    });
+
+    it("refuses even the right password after 5 failures from one IP", async () => {
+      await failTimes(5);
+
+      await expect(AuthService.login("admin", "pass", "1.1.1.1")).rejects.toBeInstanceOf(
+        LoginThrottledError,
+      );
+    });
+
+    it("doesn't check the password at all while locked", async () => {
+      await failTimes(5);
+      const compare = vi.spyOn(bcrypt, "compare");
+
+      await expect(AuthService.login("admin", "pass", "1.1.1.1")).rejects.toThrow(
+        /Too many failed sign-in attempts/,
+      );
+
+      expect(compare).not.toHaveBeenCalled();
+    });
+
+    it("still lets the real user in from another IP", async () => {
+      await failTimes(5, "admin", "6.6.6.6");
+
+      const result = await AuthService.login("admin", "pass", "1.1.1.1");
+
+      expect(result.user.username).toBe("admin");
+    });
+
+    it("counts unknown usernames too, so guessing them is limited the same way", async () => {
+      await failTimes(5, "ghost");
+
+      await expect(AuthService.login("ghost", "wrongpass", "1.1.1.1")).rejects.toBeInstanceOf(
+        LoginThrottledError,
+      );
+    });
+
+    it("counts 'admin@a' and 'admin@b' as the same username, so the email form gives no extra tries", async () => {
+      for (const variant of ["admin@a", "admin@b", "admin@c", "admin@d", "admin@e"]) {
+        await failTimes(1, variant);
+      }
+
+      await expect(AuthService.login("admin", "pass", "1.1.1.1")).rejects.toBeInstanceOf(
+        LoginThrottledError,
+      );
+    });
+
+    it("clears the count after a successful login", async () => {
+      await failTimes(4);
+      await AuthService.login("admin", "pass", "1.1.1.1");
+      await failTimes(4);
+
+      const result = await AuthService.login("admin", "pass", "1.1.1.1");
+
+      expect(result.user.username).toBe("admin");
+    });
+
+    it("returns the lock message from loginAction without throwing", async () => {
+      await failTimes(5, "admin", "unknown");
+
+      const result = await loginAction("admin", "pass");
+
+      expect(result.success).toBe(false);
+      expect(result.error).toMatch(/Try again in 15 minutes/);
     });
   });
 

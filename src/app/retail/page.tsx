@@ -58,7 +58,7 @@ export default async function RetailPage({ searchParams }: RetailPageProps) {
   const can = {
     sell: checkPermission(user.role, "SELL_RETAIL"),
     manage: checkPermission(user.role, "MANAGE_PRODUCTS"),
-    adjust: checkPermission(user.role, "ADJUST_INVENTORY"),
+    adjust: checkPermission(user.role, "ADJUST_RETAIL_STOCK"),
     void: checkPermission(user.role, "VOID_RETAIL_SALE"),
   };
 

@@ -3,6 +3,7 @@ import { POST } from "../../src/app/api/auth/login/route";
 import {
   AuthenticationError,
   AuthService,
+  LoginThrottledError,
 } from "../../src/backend/services/auth.service";
 
 vi.mock("../../src/backend/db/database", async (importOriginal) => ({
@@ -10,11 +11,11 @@ vi.mock("../../src/backend/db/database", async (importOriginal) => ({
   initDatabase: vi.fn().mockResolvedValue(undefined),
 }));
 
-const post = (body: unknown) =>
+const post = (body: unknown, headers: Record<string, string> = {}) =>
   POST(
     new Request("http://localhost/api/auth/login", {
       method: "POST",
-      headers: { "content-type": "application/json" },
+      headers: { "content-type": "application/json", ...headers },
       body: typeof body === "string" ? body : JSON.stringify(body),
     }),
   );
@@ -38,7 +39,7 @@ describe("Unit - Login Route", () => {
     const response = await post({ username: "admin", password: "pass" });
 
     expect(response.status).toBe(200);
-    expect(login).toHaveBeenCalledWith("admin", "pass");
+    expect(login).toHaveBeenCalledWith("admin", "pass", "unknown");
     expect((await response.json()).user).toMatchObject({ username: "admin" });
     expect(response.cookies.get("token")).toMatchObject({
       value: "signed.jwt.token",
@@ -81,6 +82,30 @@ describe("Unit - Login Route", () => {
 
     expect(response.status).toBe(401);
     expect(await response.json()).toEqual({ error: "Invalid email or password" });
+    expect(response.cookies.get("token")).toBeUndefined();
+  });
+
+  it("should count failures against the client's IP from X-Forwarded-For", async () => {
+    const login = mockLogin();
+
+    await post(
+      { username: "admin", password: "pass" },
+      { "x-forwarded-for": "203.0.113.7, 10.0.0.1" },
+    );
+
+    expect(login).toHaveBeenCalledWith("admin", "pass", "203.0.113.7");
+  });
+
+  it("should answer 429 with Retry-After when too many logins have failed", async () => {
+    vi.spyOn(AuthService, "login").mockRejectedValue(
+      new LoginThrottledError(15 * 60_000),
+    );
+
+    const response = await post({ username: "admin", password: "pass" });
+
+    expect(response.status).toBe(429);
+    expect(response.headers.get("Retry-After")).toBe("900");
+    expect((await response.json()).error).toMatch(/Try again in 15 minutes/);
     expect(response.cookies.get("token")).toBeUndefined();
   });
 

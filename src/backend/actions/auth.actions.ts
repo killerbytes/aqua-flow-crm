@@ -3,8 +3,9 @@
 import { errorMessage } from "@/lib/errors";
 import { sessionCookieOptions } from "@/lib/auth.edge";
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { initDatabase } from "../db/database";
+import { clientIp } from "../lib/login-throttle";
 import { createProtectedAction } from "../lib/safe-action";
 import {
   ChangePasswordData,
@@ -16,10 +17,23 @@ import {
 } from "../schemas/zodSchemas";
 import { AuthService } from "../services/auth.service";
 
+/** The caller's IP, or "unknown" outside a request (scripts, tests). */
+async function requestIp(): Promise<string> {
+  try {
+    return clientIp(await headers());
+  } catch {
+    return "unknown";
+  }
+}
+
 export async function loginAction(username: string, password: string) {
   try {
     await initDatabase();
-    const { token, user } = await AuthService.login(username, password);
+    const { token, user } = await AuthService.login(
+      username,
+      password,
+      await requestIp(),
+    );
 
     try {
       const cookieStore = await cookies();

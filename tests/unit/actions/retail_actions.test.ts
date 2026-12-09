@@ -101,30 +101,33 @@ describe("Unit - Retail Server Actions", () => {
     expect(sell).not.toHaveBeenCalled();
   });
 
+  it.each([ADMIN, MANAGER, CASHIER])("should let %s restock", async (role) => {
+    signInAs(role);
+
+    expect((await adjustRetailStockAction(RESTOCK)).success).toBe(true);
+    expect(adjust).toHaveBeenCalledWith(RESTOCK, 7);
+  });
+
   it.each([ADMIN, MANAGER])(
-    "should let %s void a sale, restock, and edit products",
+    "should let %s void a sale and edit products",
     async (role) => {
       signInAs(role);
 
       expect((await voidRetailSaleAction(1, { reason: "Refund" })).success).toBe(true);
       expect(voidSale).toHaveBeenCalledWith(1, { reason: "Refund" }, 7);
-      expect((await adjustRetailStockAction(RESTOCK)).success).toBe(true);
-      expect(adjust).toHaveBeenCalledWith(RESTOCK, 7);
       expect((await createRetailProductAction(PRODUCT)).success).toBe(true);
       expect((await updateRetailProductAction(1, { basePrice: 260 })).success).toBe(true);
       expect(update).toHaveBeenCalledWith(1, { basePrice: 260 });
     },
   );
 
-  it("should refuse a Cashier voiding, restocking, or editing products", async () => {
+  it("should refuse a Cashier voiding or editing products", async () => {
     signInAs(CASHIER);
 
     expect(await voidRetailSaleAction(1, { reason: "Refund" })).toMatchObject(forbidden);
-    expect(await adjustRetailStockAction(RESTOCK)).toMatchObject(forbidden);
     expect(await createRetailProductAction(PRODUCT)).toMatchObject(forbidden);
     expect(await updateRetailProductAction(1, { basePrice: 1 })).toMatchObject(forbidden);
     expect(voidSale).not.toHaveBeenCalled();
-    expect(adjust).not.toHaveBeenCalled();
     expect(create).not.toHaveBeenCalled();
     expect(update).not.toHaveBeenCalled();
   });

@@ -57,7 +57,7 @@ export const updateRetailProductAction = createProtectedAction({
 });
 
 export const adjustRetailStockAction = createProtectedAction({
-  permission: "ADJUST_INVENTORY",
+  permission: "ADJUST_RETAIL_STOCK",
   schema: RetailStockAdjustmentSchema,
   handler: async (ctx, input: RetailStockAdjustmentFormData) => {
     const result = await RetailProductService.adjustStock(

@@ -1,6 +1,7 @@
 import { toPlain } from "../models/plain";
 import { comparePassword, hashPassword, signToken } from "@/lib/auth";
 import { User } from "../models";
+import { loginThrottle, retryMessage } from "../lib/login-throttle";
 import {
   ChangePasswordData,
   ChangePasswordSchema,
@@ -10,30 +11,57 @@ import {
 
 export class AuthenticationError extends Error {}
 
+/** Too many failed logins; the route answers 429 with Retry-After. */
+export class LoginThrottledError extends AuthenticationError {
+  readonly retryAfterSeconds: number;
+
+  constructor(retryAfterMs: number) {
+    super(retryMessage(retryAfterMs));
+    this.retryAfterSeconds = Math.ceil(retryAfterMs / 1000);
+  }
+}
+
+/**
+ * A bcrypt hash (cost 10, same as real user hashes) of a random string no one
+ * knows. Compared against when the username doesn't exist, so that path costs
+ * the same time as a wrong password.
+ */
+const DUMMY_HASH = "$2b$10$ofTSaqLmcseZdwrXRC43QeilTMBycSGF.aRufaqHj2EZt/PFuMQ0W";
+
 const toSafeUser = (user: User) => {
   const { passwordHash, ...safeUser } = toPlain(user);
   return safeUser;
 };
 
 export class AuthService {
-  static async login(username: string, password: string) {
+  static async login(username: string, password: string, ip = "unknown") {
     const UserWithPassword = User.scope("withPassword");
     const searchUsername = username.includes("@")
       ? username.split("@")[0]
       : username;
 
+    // Counted by the name that's looked up, so "admin@a" and "admin@b" share
+    // one count instead of each getting their own tries.
+    const retryAfterMs = loginThrottle.retryAfterMs(searchUsername, ip);
+    if (retryAfterMs > 0) {
+      throw new LoginThrottledError(retryAfterMs);
+    }
+
     const user =
       (await UserWithPassword.findOne({ where: { username: searchUsername } })) ||
       (await UserWithPassword.findOne({ where: { username } }));
 
-    if (!user) {
+    // Always run one bcrypt comparison so an unknown username takes as long as
+    // a wrong password; otherwise response time reveals which usernames exist.
+    const isValid = await comparePassword(
+      password,
+      user?.passwordHash ?? DUMMY_HASH,
+    );
+    if (!user || !isValid) {
+      loginThrottle.recordFailure(searchUsername, ip);
       throw new AuthenticationError("Invalid email or password");
     }
-
-    const isValid = await comparePassword(password, user.passwordHash);
-    if (!isValid) {
-      throw new AuthenticationError("Invalid email or password");
-    }
+    loginThrottle.recordSuccess(searchUsername, ip);
 
     // Checked after the password so this can't reveal which usernames exist.
     if (user.isActive === false) {
