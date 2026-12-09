@@ -167,8 +167,8 @@ function CustomerFormModalContent({
               control={control}
               render={({ field }) => (
                 <Field>
-                  <FieldLabel>Full Name / Company Name</FieldLabel>
-                  <Input placeholder="e.g. John Doe / Apex Inc." {...field} />
+                  <FieldLabel htmlFor="customer-name">Full Name / Company Name</FieldLabel>
+                  <Input id="customer-name" placeholder="e.g. John Doe / Apex Inc." {...field} />
                   <FieldError>{errors.name?.message}</FieldError>
                 </Field>
               )}
@@ -180,8 +180,8 @@ function CustomerFormModalContent({
               control={control}
               render={({ field }) => (
                 <Field>
-                  <FieldLabel>Delivery Address</FieldLabel>
-                  <Input
+                  <FieldLabel htmlFor="customer-delivery-address">Delivery Address</FieldLabel>
+                  <Input id="customer-delivery-address"
                     placeholder="e.g. 123 Palm Street, Suite 400"
                     {...field}
                   />
@@ -196,7 +196,7 @@ function CustomerFormModalContent({
               control={control}
               render={({ field }) => (
                 <Field>
-                  <FieldLabel>Barangay</FieldLabel>
+                  <FieldLabel htmlFor="customer-barangay">Barangay</FieldLabel>
                   <Input {...field} type="hidden" />
                   <Combobox
                     items={barangays}
@@ -215,7 +215,7 @@ function CustomerFormModalContent({
                       item?.code ?? ""
                     }
                   >
-                    <ComboboxInput placeholder="Select a barangay" />
+                    <ComboboxInput id="customer-barangay" placeholder="Select a barangay" />
                     <ComboboxContent>
                       <ComboboxEmpty>No barangay found.</ComboboxEmpty>
                       <ComboboxList>
@@ -238,8 +238,8 @@ function CustomerFormModalContent({
               control={control}
               render={({ field }) => (
                 <Field>
-                  <FieldLabel>Contact Phone</FieldLabel>
-                  <Input
+                  <FieldLabel htmlFor="customer-contact-phone">Contact Phone</FieldLabel>
+                  <Input id="customer-contact-phone"
                     placeholder="e.g. +63 917 123 4567"
                     {...field}
                     value={field.value || ""}
@@ -255,8 +255,8 @@ function CustomerFormModalContent({
               control={control}
               render={({ field }) => (
                 <Field>
-                  <FieldLabel>Notes</FieldLabel>
-                  <Textarea
+                  <FieldLabel htmlFor="customer-notes">Notes</FieldLabel>
+                  <Textarea id="customer-notes"
                     placeholder="e.g. Special delivery instructions"
                     {...field}
                   />
@@ -271,13 +271,13 @@ function CustomerFormModalContent({
               control={control}
               render={({ field }) => (
                 <Field>
-                  <FieldLabel>Status</FieldLabel>
+                  <FieldLabel htmlFor="customer-status">Status</FieldLabel>
                   <Select
                     {...field}
                     value={field.value}
                     onValueChange={field.onChange}
                   >
-                    <SelectTrigger>
+                    <SelectTrigger id="customer-status">
                       <SelectValue placeholder="Select status" />
                     </SelectTrigger>
 
@@ -303,6 +303,7 @@ function CustomerFormModalContent({
                 size="icon"
                 className="mr-auto"
                 onClick={onDelete}
+                aria-label="Delete customer"
               >
                 <Trash />
               </Button>

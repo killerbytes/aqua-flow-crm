@@ -138,7 +138,7 @@ describe("Integration - Report CSV Downloads", () => {
       const { filename, lines } = await download("sales", july);
 
       expect(filename).toBe("sales-by-period-2026-07-01-to-2026-07-30.csv");
-      expect(lines[0]).toBe("Period,Orders,Units,Sales");
+      expect(lines[0]).toBe("Period,Orders,Retail Sales,Units,Sales");
       // One line per day of the range, plus the header and the totals row.
       expect(lines).toHaveLength(30 + 2);
     });
@@ -156,11 +156,11 @@ describe("Integration - Report CSV Downloads", () => {
     });
 
     it.each([
-      ["products", "sales-by-product", "Product,Units,Sales"],
+      ["products", "sales-by-product", "Source,Product,Units,Sales"],
       [
         "collections",
         "collections",
-        "Method,Payments,From Orders,From Invoices,Total",
+        "Method,Payments,From Orders,From Invoices,From Retail,Total",
       ],
     ])(
       "should give the sales %s table when asked",
@@ -228,7 +228,7 @@ describe("Integration - Report CSV Downloads", () => {
       const users = await download("voids", `${july}&table=users`);
       expect(users.filename).toBe("voids-by-user-2026-07-01-to-2026-07-30.csv");
       expect(users.lines[0]).toBe(
-        "User,Role,Orders Voided,Orders Voided Amount,Invoices Voided,Payments Reversed",
+        "User,Role,Orders Voided,Orders Voided Amount,Invoices Voided,Payments Reversed,Retail Sales Voided",
       );
     });
 

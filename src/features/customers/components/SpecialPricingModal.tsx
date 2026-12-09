@@ -104,13 +104,13 @@ function SpecialPricingModalContent({
           rules={{ required: "Product is required" }}
           render={({ field }) => (
             <Field>
-              <FieldLabel>Equipment / Product</FieldLabel>
+              <FieldLabel htmlFor="special-pricing-product">Equipment / Product</FieldLabel>
               <Select
                 {...field}
                 value={field.value}
                 onValueChange={field.onChange}
               >
-                <SelectTrigger>
+                <SelectTrigger id="special-pricing-product">
                   <SelectValue placeholder="Select a product...">
                     {(val) =>
                       products.find(
@@ -140,8 +140,8 @@ function SpecialPricingModalContent({
           control={control}
           render={({ field }) => (
             <Field>
-              <FieldLabel>Discount Amount</FieldLabel>
-              <Input
+              <FieldLabel htmlFor="special-pricing-discount-amount">Discount Amount</FieldLabel>
+              <Input id="special-pricing-discount-amount"
                 type="number"
                 placeholder="0"
                 step="5"

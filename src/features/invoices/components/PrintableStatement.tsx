@@ -74,7 +74,7 @@ export default function PrintableStatement({
             <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
               <Image
                 src="/logo.jpg"
-                alt={process.env.NEXT_PUBLIC_APP_NAME || ""}
+                alt={process.env.NEXT_PUBLIC_APP_NAME || "Logo"}
                 width={200}
                 height={200}
               />

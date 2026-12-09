@@ -79,8 +79,8 @@ export function ReasonDialog({
       >
         <form onSubmit={onSubmit} className="space-y-4">
           <Field>
-            <FieldLabel>Reason</FieldLabel>
-            <Textarea
+            <FieldLabel htmlFor="reason">Reason</FieldLabel>
+            <Textarea id="reason"
               value={reason}
               onChange={(event) => setReason(event.target.value)}
               placeholder={placeholder}

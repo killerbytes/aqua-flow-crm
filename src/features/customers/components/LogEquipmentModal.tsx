@@ -122,13 +122,13 @@ function LogEquipmentModalContent({
           rules={{ required: "Product is required" }}
           render={({ field }) => (
             <Field>
-              <FieldLabel>Equipment / Product</FieldLabel>
+              <FieldLabel htmlFor="equipment-product">Equipment / Product</FieldLabel>
               <Select
                 {...field}
                 value={field.value}
                 onValueChange={field.onChange}
               >
-                <SelectTrigger>
+                <SelectTrigger id="equipment-product">
                   <SelectValue placeholder="Select a product...">
                     {(val) =>
                       products.find(
@@ -157,13 +157,13 @@ function LogEquipmentModalContent({
             control={control}
             render={({ field }) => (
               <Field>
-                <FieldLabel>Action Type</FieldLabel>
+                <FieldLabel htmlFor="equipment-action-type">Action Type</FieldLabel>
                 <Select
                   key={`${isTemp ? "temp" : "std"}-${field.value ?? ""}`}
                   value={field.value ?? ""}
                   onValueChange={(val) => field.onChange(val)}
                 >
-                  <SelectTrigger>
+                  <SelectTrigger id="equipment-action-type">
                     <SelectValue placeholder="Select action" />
                   </SelectTrigger>
                   <SelectContent>
@@ -192,8 +192,8 @@ function LogEquipmentModalContent({
             }}
             render={({ field }) => (
               <Field>
-                <FieldLabel>Quantity</FieldLabel>
-                <Input
+                <FieldLabel htmlFor="equipment-quantity">Quantity</FieldLabel>
+                <Input id="equipment-quantity"
                   type="number"
                   min="1"
                   placeholder="1"
@@ -212,8 +212,8 @@ function LogEquipmentModalContent({
           control={control}
           render={({ field }) => (
             <Field>
-              <FieldLabel>Notes</FieldLabel>
-              <Textarea placeholder="Additional notes..." {...field} />
+              <FieldLabel htmlFor="equipment-notes">Notes</FieldLabel>
+              <Textarea id="equipment-notes" placeholder="Additional notes..." {...field} />
               <FieldError>{errors.notes?.message}</FieldError>
             </Field>
           )}

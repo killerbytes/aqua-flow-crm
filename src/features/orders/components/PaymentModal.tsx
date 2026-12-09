@@ -90,13 +90,13 @@ export function PaymentModalContent({ onClose }: { onClose: () => void }) {
           control={control}
           render={({ field }) => (
             <Field>
-              <FieldLabel>Payment Method</FieldLabel>
+              <FieldLabel htmlFor="order-payment-method">Payment Method</FieldLabel>
               <Select
                 {...field}
                 value={field.value}
                 onValueChange={field.onChange}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger id="order-payment-method" className="w-full">
                   <SelectValue placeholder="Select method" />
                 </SelectTrigger>
                 <SelectContent>
@@ -117,8 +117,8 @@ export function PaymentModalContent({ onClose }: { onClose: () => void }) {
           control={control}
           render={({ field }) => (
             <Field>
-              <FieldLabel>Notes (optional)</FieldLabel>
-              <Textarea {...field} />
+              <FieldLabel htmlFor="order-payment-notes">Notes (optional)</FieldLabel>
+              <Textarea id="order-payment-notes" {...field} />
               <FieldError>{errors.paymentNotes?.message}</FieldError>
             </Field>
           )}

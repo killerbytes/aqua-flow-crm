@@ -80,8 +80,8 @@ function RetailProductFormModalContent() {
           name="name"
           render={({ field }) => (
             <Field>
-              <FieldLabel>Product Name</FieldLabel>
-              <Input
+              <FieldLabel htmlFor="retail-product-name">Product Name</FieldLabel>
+              <Input id="retail-product-name"
                 placeholder="e.g. Brand-new 5-Gallon Container (Round)"
                 {...field}
               />
@@ -94,8 +94,8 @@ function RetailProductFormModalContent() {
           name="basePrice"
           render={({ field }) => (
             <Field>
-              <FieldLabel>Base Price</FieldLabel>
-              <Input type="number" min={0} step="0.01" {...field} />
+              <FieldLabel htmlFor="retail-product-base-price">Base Price</FieldLabel>
+              <Input id="retail-product-base-price" type="number" min={0} step="0.01" {...field} />
               <FieldDescription>
                 What one unit sells for. A discount can be taken off the whole
                 bill when it is paid.
@@ -109,8 +109,8 @@ function RetailProductFormModalContent() {
           name="lowStockThreshold"
           render={({ field }) => (
             <Field>
-              <FieldLabel>Low Stock Warning</FieldLabel>
-              <Input
+              <FieldLabel htmlFor="retail-product-low-stock-warning">Low Stock Warning</FieldLabel>
+              <Input id="retail-product-low-stock-warning"
                 type="number"
                 min={0}
                 step={1}

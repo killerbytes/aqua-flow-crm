@@ -41,9 +41,10 @@ export default function ColumnSort<T>({
         : "justify-center";
 
   return (
-    <span
+    <button
+      type="button"
       className={cx(
-        "flex items-center gap-1 cursor-pointer",
+        "flex w-full items-center gap-1 cursor-pointer rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring",
         className,
         alignClass,
       )}
@@ -62,6 +63,11 @@ export default function ColumnSort<T>({
       )}
 
       {sort !== column.id && <ArrowDownUp className="opacity-50" size={size} />}
-    </span>
+      <span className="sr-only">
+        {sort === column.id
+          ? `, sorted ${order === "ASC" ? "ascending" : "descending"}`
+          : ", sortable"}
+      </span>
+    </button>
   );
 }

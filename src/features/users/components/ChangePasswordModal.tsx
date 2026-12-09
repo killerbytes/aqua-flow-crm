@@ -98,9 +98,9 @@ const ChangePasswordModalContent = () => {
             control={control}
             render={({ field }) => (
               <Field>
-                <FieldLabel>Password</FieldLabel>
+                <FieldLabel htmlFor="change-password-password">Password</FieldLabel>
 
-                <Input placeholder="e.g. *********" {...field} />
+                <Input id="change-password-password" type="password" autoComplete="new-password" placeholder="e.g. *********" {...field} />
                 <FieldError>{errors.password?.message}</FieldError>
               </Field>
             )}
@@ -112,9 +112,9 @@ const ChangePasswordModalContent = () => {
             control={control}
             render={({ field }) => (
               <Field>
-                <FieldLabel>Confirm Password</FieldLabel>
+                <FieldLabel htmlFor="change-password-confirm-password">Confirm Password</FieldLabel>
 
-                <Input placeholder="e.g. *********" {...field} />
+                <Input id="change-password-confirm-password" type="password" autoComplete="new-password" placeholder="e.g. *********" {...field} />
                 <FieldError>{errors.confirmPassword?.message}</FieldError>
               </Field>
             )}

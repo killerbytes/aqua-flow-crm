@@ -146,19 +146,23 @@ const OrderFormModalContent = () => {
     <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
       <FieldGroup className="gap-2">
         <Field data-invalid={!!formState.errors.customerId?.message}>
-          <FieldLabel>Customer</FieldLabel>
+          <FieldLabel id="order-customer-label">Customer</FieldLabel>
           {editingOrder ? (
             // The customer of an existing order can't be changed.
             <div className="text-sm font-medium">{customer?.name}</div>
           ) : (
-            <OrderCustomerLookupButton form={form}>
-              <FieldLabel className="w-full cursor-pointer justify-start">
+            <OrderCustomerLookupButton
+              form={form}
+              id="order-customer"
+              aria-labelledby="order-customer-label order-customer"
+            >
+              <span className="flex w-full items-center justify-start gap-2">
                 {customer?.name || (
-                  <div className="flex justify-start gap-2 items-center">
+                  <>
                     <Search /> Select customer...
-                  </div>
+                  </>
                 )}
-              </FieldLabel>
+              </span>
             </OrderCustomerLookupButton>
           )}
           {isInactiveCustomer && (

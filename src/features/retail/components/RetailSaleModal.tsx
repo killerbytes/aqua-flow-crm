@@ -121,6 +121,7 @@ function SaleItemsField({
                           }
                         >
                           <SelectTrigger
+                            aria-label={`Item ${idx + 1} product`}
                             aria-invalid={!!itemErrors?.[idx]?.productId}
                             className="w-full"
                           >
@@ -172,6 +173,7 @@ function SaleItemsField({
                           max={selected?.stockOnHand}
                           step={1}
                           {...field}
+                          aria-label={`Item ${idx + 1} quantity`}
                           aria-invalid={!!itemErrors?.[idx]?.quantity}
                           onChange={(e) =>
                             field.onChange(Number(e.target.value))
@@ -294,9 +296,13 @@ const RetailSaleModalContent = () => {
   return (
     <form onSubmit={handleSubmit(onSubmit)} className="mt-2 space-y-4">
       <Field>
-        <FieldLabel>Customer</FieldLabel>
+        <FieldLabel id="retail-sale-customer-label">Customer</FieldLabel>
         <div className="flex items-center gap-2">
-          <OrderCustomerLookupButton form={form}>
+          <OrderCustomerLookupButton
+            form={form}
+            id="retail-sale-customer"
+            aria-labelledby="retail-sale-customer-label retail-sale-customer"
+          >
             <span className="flex w-full items-center justify-start gap-2">
               {customerId ? (
                 customer?.name ?? `Customer #${customerId}`
@@ -381,9 +387,9 @@ const RetailSaleModalContent = () => {
         control={control}
         render={({ field }) => (
           <Field>
-            <FieldLabel>Payment Method</FieldLabel>
+            <FieldLabel htmlFor="retail-sale-payment-method">Payment Method</FieldLabel>
             <Select value={field.value} onValueChange={field.onChange}>
-              <SelectTrigger className="w-full">
+              <SelectTrigger id="retail-sale-payment-method" className="w-full">
                 <SelectValue>
                   {(value) =>
                     PAYMENT_METHOD_LABELS[value as PaymentMethod] ?? value
@@ -408,8 +414,8 @@ const RetailSaleModalContent = () => {
         control={control}
         render={({ field }) => (
           <Field>
-            <FieldLabel>Notes (optional)</FieldLabel>
-            <Textarea
+            <FieldLabel htmlFor="retail-sale-notes">Notes (optional)</FieldLabel>
+            <Textarea id="retail-sale-notes"
               {...field}
               rows={2}
               placeholder="e.g. GCash reference number, reason for the discount"

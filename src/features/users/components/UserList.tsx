@@ -56,6 +56,7 @@ export default function UserList({ users }: { users: User[] }) {
                   variant="outline"
                   size="icon"
                   onClick={() => setUserModalOpen(true, user)}
+                  aria-label={`Edit ${user.name}`}
                 >
                   <Edit />
                 </Button>
@@ -63,6 +64,7 @@ export default function UserList({ users }: { users: User[] }) {
                   variant="outline"
                   size="icon"
                   onClick={() => setChangePasswordModalOpen(true, user)}
+                  aria-label={`Change password for ${user.name}`}
                 >
                   <KeyRound />
                 </Button>

@@ -107,8 +107,8 @@ function PaymentFormModalContent({ onClose }: PaymentFormModalProps) {
           control={control}
           render={({ field }) => (
             <Field>
-              <FieldLabel>Payment Amount</FieldLabel>
-              <Input
+              <FieldLabel htmlFor="invoice-payment-amount">Payment Amount</FieldLabel>
+              <Input id="invoice-payment-amount"
                 type="number"
                 placeholder="0"
                 {...field}
@@ -124,13 +124,13 @@ function PaymentFormModalContent({ onClose }: PaymentFormModalProps) {
           control={control}
           render={({ field }) => (
             <Field>
-              <FieldLabel>Payment Method</FieldLabel>
+              <FieldLabel htmlFor="invoice-payment-method">Payment Method</FieldLabel>
               <Select
                 {...field}
                 value={field.value}
                 onValueChange={field.onChange}
               >
-                <SelectTrigger className="w-full">
+                <SelectTrigger id="invoice-payment-method" className="w-full">
                   <SelectValue placeholder="Select method" />
                 </SelectTrigger>
                 <SelectContent>
@@ -151,8 +151,8 @@ function PaymentFormModalContent({ onClose }: PaymentFormModalProps) {
           control={control}
           render={({ field }) => (
             <Field>
-              <FieldLabel>Payment Notes</FieldLabel>
-              <Textarea
+              <FieldLabel htmlFor="invoice-payment-notes">Payment Notes</FieldLabel>
+              <Textarea id="invoice-payment-notes"
                 {...field}
                 onChange={(e) => field.onChange(e.target.value)}
               />

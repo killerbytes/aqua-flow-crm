@@ -157,6 +157,7 @@ function InvoiceFormModalContent({ onClose }: InvoiceFormModalProps) {
               checked={row.getIsSelected()}
               disabled={!row.getCanSelect()}
               onCheckedChange={row.getToggleSelectedHandler()}
+              aria-label={`Select order ${row.original.orderId}`}
             />
           ),
         }),
@@ -238,11 +239,13 @@ function InvoiceFormModalContent({ onClose }: InvoiceFormModalProps) {
           control={control}
           render={({ field }) => (
             <Field>
-              <FieldLabel>Date Issued</FieldLabel>
+              <FieldLabel id="invoice-date-label">Date Issued</FieldLabel>
               <Popover>
                 <PopoverTrigger
                   render={
                     <Button
+                      id="invoice-date"
+                      aria-labelledby="invoice-date-label invoice-date"
                       variant={"outline"}
                       data-empty={!field.value}
                       className="justify-between text-left font-normal data-[empty=true]:text-muted-foreground"

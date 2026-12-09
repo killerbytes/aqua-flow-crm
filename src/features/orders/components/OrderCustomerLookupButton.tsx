@@ -3,7 +3,8 @@
 import { Button } from "@/components/ui/button";
 import { useUIStore } from "@/store/uiStore";
 
-interface OrderCustomerLookupButtonProps {
+interface OrderCustomerLookupButtonProps
+  extends Omit<React.ComponentProps<typeof Button>, "form" | "children"> {
   children: React.ReactNode;
   /** Any form with a customerId field. */
   form: { setValue: (name: "customerId", value: number) => void };

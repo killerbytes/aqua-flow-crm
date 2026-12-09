@@ -123,7 +123,7 @@ export function SalesTrendChart({ days }: { days: SalesDay[] }) {
                 onPointerLeave={() => setActive(null)}
                 onFocus={() => setActive(i)}
                 onBlur={() => setActive(null)}
-                className="outline-none"
+                className="group outline-none"
               >
                 {/* The whole column slot is the hover target, not just the bar. */}
                 <rect
@@ -151,6 +151,7 @@ export function SalesTrendChart({ days }: { days: SalesDay[] }) {
                     stroke="var(--foreground)"
                     strokeOpacity={0.25}
                     rx={RADIUS}
+                    className="group-focus-visible:[stroke-opacity:1] group-focus-visible:[stroke-width:2]"
                   />
                 )}
               </g>

@@ -57,19 +57,19 @@ const inactive: InactiveCustomerRow = {
 
 describe("Unit - Report Definitions", () => {
   describe("reportCsv", () => {
-    const row = { label: "Mon, Nov 9, 2026", orders: 2, units: 5, sales: 1234.5 };
-    const total = { label: "Total", orders: 2, units: 5, sales: 1234.5 };
+    const row = { label: "Mon, Nov 9, 2026", orders: 2, retailSales: 1, units: 5, sales: 1234.5 };
+    const total = { label: "Total", orders: 2, retailSales: 1, units: 5, sales: 1234.5 };
 
     it("should write the headers, then the rows, then the totals row", () => {
       expect(csvLines(salesByPeriodTable, [row], total)).toEqual([
-        "Period,Orders,Units,Sales",
-        '"Mon, Nov 9, 2026",2,5,1234.5',
-        "Total,2,5,1234.5",
+        "Period,Orders,Retail Sales,Units,Sales",
+        '"Mon, Nov 9, 2026",2,1,5,1234.5',
+        "Total,2,1,5,1234.5",
       ]);
     });
 
     it("should write only the headers for an empty report", () => {
-      expect(reportCsv(salesByPeriodTable, [])).toBe("Period,Orders,Units,Sales");
+      expect(reportCsv(salesByPeriodTable, [])).toBe("Period,Orders,Retail Sales,Units,Sales");
     });
 
     it("should leave the totals row out when a report has none", () => {
@@ -83,17 +83,19 @@ describe("Unit - Report Definitions", () => {
       payments: 3,
       fromOrders: 1500,
       fromInvoices: 0,
-      total: 1500,
+      fromRetail: 250,
+      total: 1750,
     };
 
     it("should show pesos on screen and plain numbers in the CSV", () => {
       expect(onScreen(collectionsTable, collection)).toMatchObject({
         "From Orders": "P1,500.00",
         "From Invoices": "P0.00",
-        Total: "P1,500.00",
+        "From Retail": "P250.00",
+        Total: "P1,750.00",
       });
       expect(csvLines(collectionsTable, [collection])[1]).toBe(
-        "Cash,3,1500,0,1500",
+        "Cash,3,1500,0,250,1750",
       );
     });
 
@@ -246,11 +248,12 @@ describe("Unit - Report Definitions", () => {
         ordersVoidedAmount: 700,
         invoicesVoided: 0,
         paymentsReversed: 1,
+        retailSalesVoided: 3,
       };
 
       expect(onScreen(voidsByUserTable, row).Role).toBe("Manager");
       expect(onScreen(voidsByUserTable, { ...row, role: null }).Role).toBeNull();
-      expect(csvLines(voidsByUserTable, [row])[1]).toBe("Maria,Manager,2,700,0,1");
+      expect(csvLines(voidsByUserTable, [row])[1]).toBe("Maria,Manager,2,700,0,1,3");
     });
 
     it("should link a customer's name to their page, when there is one", () => {

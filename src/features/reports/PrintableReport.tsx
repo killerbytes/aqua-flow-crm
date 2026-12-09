@@ -109,7 +109,7 @@ export default function PrintableReport({
           </div>
           <Image
             src="/logo.jpg"
-            alt={process.env.NEXT_PUBLIC_APP_NAME || ""}
+            alt={process.env.NEXT_PUBLIC_APP_NAME || "Logo"}
             width={140}
             height={86}
             priority

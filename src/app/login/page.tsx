@@ -138,8 +138,8 @@ function LoginPageContent() {
                   control={control}
                   render={({ field }) => (
                     <Field>
-                      <FieldLabel>Username</FieldLabel>
-                      <Input
+                      <FieldLabel htmlFor="login-username">Username</FieldLabel>
+                      <Input id="login-username"
                         type="text"
                         placeholder="Enter your username"
                         {...field}
@@ -156,8 +156,8 @@ function LoginPageContent() {
                   control={control}
                   render={({ field }) => (
                     <Field>
-                      <FieldLabel>Password</FieldLabel>
-                      <Input
+                      <FieldLabel htmlFor="login-password">Password</FieldLabel>
+                      <Input id="login-password"
                         type="password"
                         placeholder="••••••••"
                         {...field}

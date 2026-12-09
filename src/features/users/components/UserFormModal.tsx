@@ -142,9 +142,9 @@ export const UserFormModalContent = () => {
             control={control}
             render={({ field }) => (
               <Field>
-                <FieldLabel>Full Name</FieldLabel>
+                <FieldLabel htmlFor="user-full-name">Full Name</FieldLabel>
 
-                <Input placeholder="e.g. Alex Morgan" {...field} />
+                <Input id="user-full-name" placeholder="e.g. Alex Morgan" {...field} />
                 <FieldError>{errors.name?.message}</FieldError>
               </Field>
             )}
@@ -156,9 +156,9 @@ export const UserFormModalContent = () => {
             control={control}
             render={({ field }) => (
               <Field>
-                <FieldLabel>Username</FieldLabel>
+                <FieldLabel htmlFor="user-username">Username</FieldLabel>
 
-                <Input placeholder="e.g. alex_morgan" {...field} />
+                <Input id="user-username" placeholder="e.g. alex_morgan" {...field} />
                 <FieldError>{errors.username?.message}</FieldError>
               </Field>
             )}
@@ -172,9 +172,9 @@ export const UserFormModalContent = () => {
                 control={control}
                 render={({ field }) => (
                   <Field>
-                    <FieldLabel>Password</FieldLabel>
+                    <FieldLabel htmlFor="user-password">Password</FieldLabel>
 
-                    <Input placeholder="e.g. *********" {...field} />
+                    <Input id="user-password" type="password" autoComplete="new-password" placeholder="e.g. *********" {...field} />
                     <FieldError>{errors.password?.message}</FieldError>
                   </Field>
                 )}
@@ -186,9 +186,9 @@ export const UserFormModalContent = () => {
                 control={control}
                 render={({ field }) => (
                   <Field>
-                    <FieldLabel>Confirm Password</FieldLabel>
+                    <FieldLabel htmlFor="user-confirm-password">Confirm Password</FieldLabel>
 
-                    <Input placeholder="e.g. *********" {...field} />
+                    <Input id="user-confirm-password" type="password" autoComplete="new-password" placeholder="e.g. *********" {...field} />
                     <FieldError>{errors.confirmPassword?.message}</FieldError>
                   </Field>
                 )}
@@ -203,14 +203,14 @@ export const UserFormModalContent = () => {
             control={control}
             render={({ field }) => (
               <Field>
-                <FieldLabel>Role</FieldLabel>
+                <FieldLabel htmlFor="user-role">Role</FieldLabel>
 
                 <Select
                   {...field}
                   value={field.value}
                   onValueChange={field.onChange}
                 >
-                  <SelectTrigger className="w-full">
+                  <SelectTrigger id="user-role" className="w-full">
                     <SelectValue placeholder="Assign role..." />
                   </SelectTrigger>
                   <SelectContent>
@@ -233,8 +233,8 @@ export const UserFormModalContent = () => {
             control={control}
             render={({ field }) => (
               <Field>
-                <FieldLabel>Active Status</FieldLabel>
-                <Switch
+                <FieldLabel htmlFor="user-active-status">Active Status</FieldLabel>
+                <Switch id="user-active-status"
                   checked={field.value}
                   onCheckedChange={field.onChange}
                 />

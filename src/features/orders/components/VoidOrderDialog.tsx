@@ -73,8 +73,8 @@ export function VoidOrderDialog({
     >
       <form onSubmit={onSubmit} className="space-y-4">
         <Field>
-          <FieldLabel>Reason</FieldLabel>
-          <Textarea
+          <FieldLabel htmlFor="void-reason">Reason</FieldLabel>
+          <Textarea id="void-reason"
             value={reason}
             onChange={(event) => setReason(event.target.value)}
             placeholder="Why is this order being voided?"

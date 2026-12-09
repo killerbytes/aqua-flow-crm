@@ -82,7 +82,7 @@ function InventoryAdjustmentModalContent() {
       <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
         <FieldSet>
           <Field>
-            <FieldLabel>Product</FieldLabel>
+            <FieldLabel htmlFor="product">Product</FieldLabel>
             <Input
               id="product"
               value={editingProduct?.name || "Loading..."}
@@ -97,7 +97,7 @@ function InventoryAdjustmentModalContent() {
             control={control}
             render={({ field }) => (
               <Field>
-                <FieldLabel>Adjustment Type</FieldLabel>
+                <FieldLabel htmlFor="adjustmentType">Adjustment Type</FieldLabel>
                 <Select onValueChange={field.onChange} value={field.value}>
                   <SelectTrigger id="adjustmentType">
                     <SelectValue placeholder="Select adjustment type" />
@@ -121,8 +121,8 @@ function InventoryAdjustmentModalContent() {
             control={control}
             render={({ field }) => (
               <Field>
-                <FieldLabel>Quantity</FieldLabel>
-                <Input
+                <FieldLabel htmlFor="adjustment-quantity">Quantity</FieldLabel>
+                <Input id="adjustment-quantity"
                   type="number"
                   {...field}
                   placeholder="Enter quantity"
@@ -140,8 +140,8 @@ function InventoryAdjustmentModalContent() {
             control={control}
             render={({ field }) => (
               <Field>
-                <FieldLabel>Reason</FieldLabel>
-                <Textarea
+                <FieldLabel htmlFor="adjustment-reason">Reason</FieldLabel>
+                <Textarea id="adjustment-reason"
                   {...field}
                   placeholder="Add any notes about this adjustment..."
                   rows={3}

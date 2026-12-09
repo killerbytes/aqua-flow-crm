@@ -160,8 +160,8 @@ export const ProductFormModalContent = ({}) => {
             name="name"
             render={({ field }) => (
               <Field>
-                <FieldLabel>Product Name</FieldLabel>
-                <Input placeholder="e.g. 5-Gallon Alkaline Water" {...field} />
+                <FieldLabel htmlFor="product-name">Product Name</FieldLabel>
+                <Input id="product-name" placeholder="e.g. 5-Gallon Alkaline Water" {...field} />
                 <FieldError>{errors.name?.message}</FieldError>
               </Field>
             )}
@@ -174,8 +174,8 @@ export const ProductFormModalContent = ({}) => {
             name="unitPrice"
             render={({ field }) => (
               <Field>
-                <FieldLabel>Unit Price</FieldLabel>
-                <Input type="number" placeholder="50.00" {...field} />
+                <FieldLabel htmlFor="product-unit-price">Unit Price</FieldLabel>
+                <Input id="product-unit-price" type="number" placeholder="50.00" {...field} />
                 <FieldError>{errors.unitPrice?.message}</FieldError>
               </Field>
             )}
@@ -185,8 +185,8 @@ export const ProductFormModalContent = ({}) => {
             name="lowStockThreshold"
             render={({ field }) => (
               <Field>
-                <FieldLabel>Low Stock Warning</FieldLabel>
-                <Input
+                <FieldLabel htmlFor="product-low-stock-warning">Low Stock Warning</FieldLabel>
+                <Input id="product-low-stock-warning"
                   type="number"
                   min={0}
                   step={1}
@@ -217,8 +217,8 @@ export const ProductFormModalContent = ({}) => {
             name="isDefault"
             render={({ field }) => (
               <Field>
-                <FieldLabel>Is Default</FieldLabel>
-                <Switch
+                <FieldLabel htmlFor="product-is-default">Is Default</FieldLabel>
+                <Switch id="product-is-default"
                   checked={field.value}
                   onCheckedChange={(checked) => {
                     field.onChange(checked);
@@ -235,8 +235,8 @@ export const ProductFormModalContent = ({}) => {
             name="isLendOnly"
             render={({ field }) => (
               <Field>
-                <FieldLabel>Is Lend Only</FieldLabel>
-                <Switch
+                <FieldLabel htmlFor="product-is-lend-only">Is Lend Only</FieldLabel>
+                <Switch id="product-is-lend-only"
                   checked={field.value}
                   onCheckedChange={(checked) => {
                     field.onChange(checked);
@@ -256,6 +256,7 @@ export const ProductFormModalContent = ({}) => {
               size="icon"
               className="mr-auto"
               onClick={onDelete}
+              aria-label="Delete product"
             >
               <Trash />
             </Button>

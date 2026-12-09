@@ -93,7 +93,7 @@ export default function Sidebar() {
         <div className="flex w-full items-center justify-between gap-4">
           <Image
             src="/logo.jpg"
-            alt={process.env.NEXT_PUBLIC_APP_NAME || ""}
+            alt={process.env.NEXT_PUBLIC_APP_NAME || "Logo"}
             width={260}
             height={160}
             className={cx(open ? "" : "hidden")}

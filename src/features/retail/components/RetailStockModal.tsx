@@ -86,9 +86,9 @@ function RetailStockModalContent() {
           control={control}
           render={({ field }) => (
             <Field>
-              <FieldLabel>Adjustment</FieldLabel>
+              <FieldLabel htmlFor="retail-stock-adjustment">Adjustment</FieldLabel>
               <Select value={field.value} onValueChange={field.onChange}>
-                <SelectTrigger className="w-full">
+                <SelectTrigger id="retail-stock-adjustment" className="w-full">
                   <SelectValue>
                     {(value) =>
                       RETAIL_STOCK_ADJUSTMENT_OPTIONS.find(
@@ -114,8 +114,8 @@ function RetailStockModalContent() {
           control={control}
           render={({ field }) => (
             <Field>
-              <FieldLabel>Quantity</FieldLabel>
-              <Input
+              <FieldLabel htmlFor="retail-stock-quantity">Quantity</FieldLabel>
+              <Input id="retail-stock-quantity"
                 type="number"
                 min={1}
                 step={1}
@@ -131,10 +131,10 @@ function RetailStockModalContent() {
           control={control}
           render={({ field }) => (
             <Field>
-              <FieldLabel>
+              <FieldLabel htmlFor="retail-stock-notes">
                 {isWriteOff ? "Reason" : "Notes (optional)"}
               </FieldLabel>
-              <Textarea
+              <Textarea id="retail-stock-notes"
                 {...field}
                 rows={3}
                 placeholder={

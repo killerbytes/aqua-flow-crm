@@ -167,6 +167,7 @@ export function OrderItemsField({
                           }}
                         >
                           <SelectTrigger
+                            aria-label={`Item ${idx + 1} product`}
                             aria-invalid={!!itemErrors?.[idx]?.productId}
                             className="w-full"
                           >
@@ -207,6 +208,7 @@ export function OrderItemsField({
                           type="number"
                           min="1"
                           {...field}
+                          aria-label={`Item ${idx + 1} quantity`}
                           aria-invalid={!!itemErrors?.[idx]?.quantity}
                           onChange={(e) =>
                             field.onChange(Number(e.target.value))
@@ -225,6 +227,7 @@ export function OrderItemsField({
                     variant="outline"
                     type="button"
                     onClick={() => remove(idx)}
+                    aria-label={`Remove item ${idx + 1}`}
                     className="text-red-600 hover:bg-red-50 shrink-0"
                   >
                     <Trash2 size={16} />
