@@ -26,7 +26,7 @@ export default function TabWrapper({
   };
 
   return (
-    <Tabs defaultValue={defaultValue} onValueChange={handleTabChange}>
+    <Tabs defaultValue={tab ?? defaultValue} onValueChange={handleTabChange}>
       {children}
     </Tabs>
   );

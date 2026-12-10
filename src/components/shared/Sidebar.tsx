@@ -1,7 +1,7 @@
 "use client";
 
 import { checkPermission, PermissionAction } from "@/backend/rbac/permissions";
-import { useAuthStore } from "@/lib/store";
+import { useSessionUser } from "../auth/SessionUser";
 import { cx } from "class-variance-authority";
 import {
   FileChartColumn,
@@ -45,7 +45,7 @@ interface NavItem {
 }
 export default function Sidebar() {
   const pathname = usePathname();
-  const user = useAuthStore((state) => state.user);
+  const user = useSessionUser();
 
   if (pathname === "/login") return null;
 

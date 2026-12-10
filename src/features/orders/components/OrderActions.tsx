@@ -14,7 +14,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { toast } from "@/components/ui/toast";
 import { OrderStatus, PaymentStatus, UserRole } from "@/lib/definitions";
-import { useAuthStore } from "@/lib/store";
+import { useSessionUser } from "@/components/auth/SessionUser";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/store/uiStore";
 import {
@@ -65,7 +65,7 @@ export default function OrderActions({
 
   // The More menu holds the rare actions. It is hidden when it would be empty,
   // so who sees each item is worked out here; the server checks again.
-  const role = useAuthStore((state) => state.user?.role);
+  const role = useSessionUser()?.role;
   const [isVoidOpen, setVoidOpen] = useState(false);
   const [isReturnOpen, setReturnOpen] = useState(false);
   const isPendingUnpaid =

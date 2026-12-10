@@ -1,7 +1,7 @@
 "use client";
 
 import { UserRole } from "@/lib/definitions";
-import { useAuthStore } from "@/lib/store";
+import { useSessionUser } from "./SessionUser";
 import React from "react";
 
 /**
@@ -29,10 +29,9 @@ export function RoleGuard({
   children,
   fallback = null,
 }: RoleGuardProps) {
-  const user = useAuthStore((state) => state.user);
-  const isAuthenticated = useAuthStore((state) => state.isAuthenticated);
+  const user = useSessionUser();
 
-  if (!isAuthenticated || !hasRole(user?.role, allowedRoles)) {
+  if (!hasRole(user?.role, allowedRoles)) {
     return <>{fallback}</>;
   }
 
