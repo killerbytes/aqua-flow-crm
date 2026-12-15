@@ -4,6 +4,7 @@ import * as customerActions from "../../../src/backend/actions/customer.actions"
 import * as invoiceActions from "../../../src/backend/actions/invoice.actions";
 import * as orderActions from "../../../src/backend/actions/order.actions";
 import * as productActions from "../../../src/backend/actions/product.actions";
+import * as retailActions from "../../../src/backend/actions/retail.actions";
 import type { ActionResponse } from "../../../src/backend/lib/safe-action";
 import { AuthService } from "../../../src/backend/services/auth.service";
 import { CustomerService } from "../../../src/backend/services/customer.service";
@@ -13,12 +14,17 @@ import { InvoiceService } from "../../../src/backend/services/invoice.service";
 import { OrderService } from "../../../src/backend/services/order.service";
 import { ProductService } from "../../../src/backend/services/product.service";
 import {
+  RetailProductService,
+  RetailSaleService,
+} from "../../../src/backend/services/retail.service";
+import {
   EquipmentActionType,
   InventoryAdjustmentType,
   InvoiceStatus,
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
+  RetailStockEntryType,
   UserRole,
 } from "../../../src/lib/definitions";
 import { signInAs, signOut } from "../../helpers/session";
@@ -39,6 +45,7 @@ vi.mock("../../../src/backend/services/inventory.service");
 vi.mock("../../../src/backend/services/invoice.service");
 vi.mock("../../../src/backend/services/order.service");
 vi.mock("../../../src/backend/services/product.service");
+vi.mock("../../../src/backend/services/retail.service");
 
 const { ADMIN, MANAGER, CASHIER, DELIVERY } = UserRole;
 const ADMIN_ONLY = [ADMIN];
@@ -240,6 +247,49 @@ const ACTIONS: Record<string, Case> = {
     run: () => invoiceActions.reversePaymentAction(1, reason),
     reaches: InvoiceService.reversePayment,
   },
+
+  // Retail
+  getRetailProductsAction: {
+    roles: OFFICE,
+    run: () => retailActions.getRetailProductsAction(),
+    reaches: RetailProductService.getAll,
+  },
+  createRetailProductAction: {
+    roles: MANAGERS,
+    run: () =>
+      retailActions.createRetailProductAction({ name: "Round", basePrice: 250 }),
+    reaches: RetailProductService.create,
+  },
+  updateRetailProductAction: {
+    roles: MANAGERS,
+    run: () => retailActions.updateRetailProductAction(1, { basePrice: 260 }),
+    reaches: RetailProductService.update,
+  },
+  adjustRetailStockAction: {
+    roles: OFFICE,
+    run: () =>
+      retailActions.adjustRetailStockAction({
+        productId: 1,
+        type: RetailStockEntryType.RESTOCK,
+        quantity: 1,
+      }),
+    reaches: RetailProductService.adjustStock,
+  },
+  createRetailSaleAction: {
+    roles: OFFICE,
+    run: () =>
+      retailActions.createRetailSaleAction({
+        items: [{ productId: 1, quantity: 1 }],
+        discount: 0,
+        paymentMethod: PaymentMethod.CASH,
+      }),
+    reaches: RetailSaleService.create,
+  },
+  voidRetailSaleAction: {
+    roles: MANAGERS,
+    run: () => retailActions.voidRetailSaleAction(1, reason),
+    reaches: RetailSaleService.voidSale,
+  },
 };
 
 /** loginAction is how a session starts, so it has no permission to check. */
@@ -257,6 +307,7 @@ describe("Unit - Server Action Permissions", () => {
       invoiceActions,
       orderActions,
       productActions,
+      retailActions,
     ].flatMap((module) =>
       Object.entries(module)
         .filter(([, value]) => typeof value === "function")

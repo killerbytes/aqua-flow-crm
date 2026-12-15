@@ -34,6 +34,13 @@ import { handleServiceError } from "./errorHandler";
 
 export const WALK_IN_CUSTOMER_NAME = "Walk-In / Counter Sales";
 
+/** The walk-in account is found by its name, so no other customer may have it. */
+const rejectWalkInName = (name?: string) => {
+  if (name === WALK_IN_CUSTOMER_NAME) {
+    throw new Error("This name is reserved for the walk-in sales account");
+  }
+};
+
 /** A customer's container balances and special prices, with product names. */
 const CUSTOMER_DETAIL_INCLUDES = [
   {
@@ -155,6 +162,7 @@ export class CustomerService {
 
   static async create(input: unknown) {
     const validatedData = CustomerSchema.parse(input);
+    rejectWalkInName(validatedData.name);
 
     try {
       const customer = await Customer.create(validatedData);
@@ -167,7 +175,8 @@ export class CustomerService {
   /**
    * Edits a customer. Setting one inactive is refused while they hold any
    * equipment, regular or temporary, so nothing out goes untracked: inactive
-   * customers drop out of the reports that chase equipment.
+   * customers drop out of the reports that chase equipment. The walk-in account
+   * is found by its name, so it can't be renamed, and it always stays active.
    */
   static async update(id: number | string, input: unknown) {
     const validatedData = CustomerSchema.partial().parse(input);
@@ -184,6 +193,18 @@ export class CustomerService {
       const deactivating =
         validatedData.status === CustomerStatus.INACTIVE &&
         customer.status !== CustomerStatus.INACTIVE;
+      const renaming =
+        validatedData.name !== undefined &&
+        validatedData.name !== customer.name;
+      if (
+        customer.name === WALK_IN_CUSTOMER_NAME &&
+        (renaming || deactivating)
+      ) {
+        throw new Error(
+          "The walk-in sales account can't be renamed or set to inactive",
+        );
+      }
+      if (renaming) rejectWalkInName(validatedData.name);
       if (deactivating) {
         const containersOut = await countContainersOut(
           { customerId: customer.customerId },

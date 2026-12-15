@@ -23,7 +23,7 @@ export async function GET(request: NextRequest) {
   const range = parseDateRange({ from: search.get("from"), to: search.get("to") });
   const name = search.get("table");
   const key: RetailStockCsvTable =
-    name && name in RETAIL_STOCK_CSV_TABLES
+    name && Object.hasOwn(RETAIL_STOCK_CSV_TABLES, name)
       ? (name as RetailStockCsvTable)
       : "movement";
 

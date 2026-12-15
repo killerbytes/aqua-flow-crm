@@ -1,8 +1,9 @@
 import { NextRequest } from "next/server";
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthService } from "../../src/backend/services/auth.service";
+import { RetailProductService } from "../../src/backend/services/retail.service";
 import { businessDateKey } from "../../src/lib/business-time";
-import { UserRole } from "../../src/lib/definitions";
+import { RetailStockEntryType, UserRole } from "../../src/lib/definitions";
 import { setupTestDatabase } from "../helpers/db.setup";
 
 /**
@@ -44,6 +45,8 @@ const ROUTES: Record<string, () => Promise<unknown>> = {
   voids: () => import("../../src/app/reports/voids/csv/route"),
   "equipment-ledger": () =>
     import("../../src/app/reports/equipment-ledger/csv/route"),
+  "retail-stock": () =>
+    import("../../src/app/reports/retail-stock/csv/route"),
 };
 
 const download = async (slug: string, query = "") => {
@@ -179,6 +182,7 @@ describe("Integration - Report CSV Downloads", () => {
       ["sales", "sales-by-period"],
       ["voids", "voids-and-reversals"],
       ["equipment-ledger", "equipment-balance-sheet"],
+      ["retail-stock", "retail-stock-movement"],
     ];
 
     it.each(firstTables)(
@@ -244,6 +248,39 @@ describe("Integration - Report CSV Downloads", () => {
       const losses = await download("equipment-ledger", "?table=losses");
       expect(losses.filename).toBe(`equipment-losses-${today}.csv`);
       expect(losses.lines.at(-1)).toMatch(/^Total,/);
+    });
+
+    it("should give both retail stock tables", async () => {
+      const range = `?from=${today}&to=${today}`;
+      const product = (await RetailProductService.create({
+        name: "CSV Container",
+        basePrice: 250,
+      }))!;
+      const adjust = (type: RetailStockEntryType, quantity: number) =>
+        RetailProductService.adjustStock(
+          { productId: product.productId, type, quantity, notes: "Cracked" },
+          1,
+        );
+      await adjust(RetailStockEntryType.RESTOCK, 5);
+      await adjust(RetailStockEntryType.WRITE_OFF, 2);
+
+      const movement = await download("retail-stock", range);
+      expect(movement.filename).toBe(
+        `retail-stock-movement-${today}-to-${today}.csv`,
+      );
+      expect(movement.lines[0]).toBe(
+        "Product,Opening,Restocked,Sold,Returned,Written Off,Closing,On Hand Now,Stock Log",
+      );
+      expect(movement.lines).toContain("CSV Container,0,5,0,0,2,3,3,Matches");
+      expect(movement.lines.at(-1)).toMatch(/^Total,/);
+
+      const log = await download("retail-stock", `${range}&table=log`);
+      expect(log.filename).toBe(`retail-stock-log-${today}-to-${today}.csv`);
+      expect(log.lines[0]).toBe("When,Product,Type,Change,Reference,By,Notes");
+      const changes = log.lines
+        .filter((line) => line.includes(",CSV Container,"))
+        .map((line) => Number(line.split(",")[3]));
+      expect(changes.sort()).toEqual([-2, 5]);
     });
 
     it("should put the days asked for in the inactive customers file name", async () => {

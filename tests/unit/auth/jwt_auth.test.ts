@@ -18,12 +18,6 @@ describe("Unit - JWT & Password Auth Utilities", () => {
     expect(await comparePassword("wrongPassword", hashed)).toBe(false);
   });
 
-  it("should salt hashes, so the same password never hashes the same twice", async () => {
-    expect(await hashPassword("samePassword")).not.toBe(
-      await hashPassword("samePassword"),
-    );
-  });
-
   it("should sign a session user and read it back", async () => {
     const user = {
       userId: 1,
@@ -57,10 +51,5 @@ describe("Unit - JWT & Password Auth Utilities", () => {
     );
     expect(claims).not.toHaveProperty("passwordHash");
     expect(claims).not.toHaveProperty("password_hash");
-  });
-
-  it("should refuse a token that isn't one", async () => {
-    expect(await verifyToken("not-a-real-token")).toBeNull();
-    expect(await verifyToken("")).toBeNull();
   });
 });

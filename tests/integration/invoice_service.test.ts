@@ -68,18 +68,6 @@ describe("Integration - Invoice Service & Workflows", () => {
     ]);
   });
 
-  it("should mark the invoice and its orders paid when paid in full", async () => {
-    const { order, invoice } = await invoiceFor(1, 1);
-
-    const paid = await pay(invoice.invoiceId, invoice.amount);
-
-    expect(paid.status).toBe(InvoiceStatus.PAID);
-    expect(paid.paymentDate).toBeInstanceOf(Date);
-    expect((await OrderService.get(order.orderId))?.paymentStatus).toBe(
-      PaymentStatus.PAID,
-    );
-  });
-
   it("should stay partly paid, with its orders unpaid, until the balance is cleared", async () => {
     const { order, invoice } = await invoiceFor(1, 2);
     const half = invoice.amount / 2;
@@ -92,6 +80,7 @@ describe("Integration - Invoice Service & Workflows", () => {
 
     const settled = await pay(invoice.invoiceId, invoice.amount - half);
     expect(settled.status).toBe(InvoiceStatus.PAID);
+    expect(settled.paymentDate).toBeInstanceOf(Date);
     expect((await OrderService.get(order.orderId))?.paymentStatus).toBe(
       PaymentStatus.PAID,
     );

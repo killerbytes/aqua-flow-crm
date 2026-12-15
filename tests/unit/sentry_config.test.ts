@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from "vitest";
+import { beforeEach, describe, it, expect, vi } from "vitest";
 
 vi.mock("@sentry/nextjs", () => {
   return {
@@ -12,6 +12,11 @@ vi.mock("@sentry/nextjs", () => {
 });
 
 describe("Sentry Next.js Configuration Unit Tests", () => {
+  // Otherwise one config's init call would satisfy another config's test.
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
   it("should have instrumentation.ts exporting register and onRequestError", async () => {
     const instrumentation = await import("../../src/instrumentation");
     expect(instrumentation.register).toBeTypeOf("function");

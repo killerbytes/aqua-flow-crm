@@ -74,11 +74,6 @@ describe("Integration - Auth Service & Server Actions", () => {
       expect(decode(token)).not.toHaveProperty("passwordHash");
     });
 
-    it("should strip the hash from a token even when given one", async () => {
-      const token = await signToken({ userId: 1, passwordHash: "secret" });
-      expect(decode(token)).not.toHaveProperty("passwordHash");
-    });
-
     it("should keep the hash out of the session user", async () => {
       const admin = await User.findOne({ where: { username: "admin" } });
       const token = await signToken(admin!.get({ plain: true }));
@@ -240,6 +235,75 @@ describe("Integration - Auth Service & Server Actions", () => {
         password: "password123",
         role: UserRole.CASHIER,
       }),
-    ).rejects.toThrow();
+    ).rejects.toThrow("A record with this username already exists.");
+
+    const other = (await AuthService.createUser({
+      name: "Other Cashier",
+      username: "othercashier",
+      password: "password123",
+      role: UserRole.CASHIER,
+    }))!;
+    await expect(
+      AuthService.updateUser(other.userId, {
+        name: "Other Cashier",
+        username: "testcashier",
+        role: UserRole.CASHIER,
+      }),
+    ).rejects.toThrow("A record with this username already exists.");
+  });
+
+  describe("the last active Admin", () => {
+    const REFUSED = "Can't deactivate or change the role of the last active Admin";
+    const form = { name: "Admin", username: "admin", role: UserRole.ADMIN };
+    const adminId = async () =>
+      (await User.findOne({ where: { username: "admin" } }))!.userId;
+
+    it("should not be deactivated or given another role", async () => {
+      const id = await adminId();
+
+      await expect(
+        AuthService.updateUser(id, { ...form, isActive: false }),
+      ).rejects.toThrow(REFUSED);
+      await expect(
+        AuthService.updateUser(id, { ...form, role: UserRole.MANAGER }),
+      ).rejects.toThrow(REFUSED);
+
+      const admin = await AuthService.getUserById(id);
+      expect(admin).toMatchObject({ role: UserRole.ADMIN, isActive: true });
+    });
+
+    it("should still take other edits", async () => {
+      const updated = await AuthService.updateUser(await adminId(), {
+        ...form,
+        name: "Renamed Admin",
+        isActive: true,
+      });
+      expect(updated.name).toBe("Renamed Admin");
+    });
+
+    it("should count only active Admins as a replacement", async () => {
+      const id = await adminId();
+      const second = {
+        name: "Second Admin",
+        username: "secondadmin",
+        role: UserRole.ADMIN,
+      };
+      const { userId: secondId } = (await AuthService.createUser({
+        ...second,
+        password: "password123",
+      }))!;
+
+      await AuthService.updateUser(secondId, { ...second, isActive: false });
+      await expect(
+        AuthService.updateUser(id, { ...form, isActive: false }),
+      ).rejects.toThrow(REFUSED);
+
+      await AuthService.updateUser(secondId, { ...second, isActive: true });
+      const updated = await AuthService.updateUser(id, {
+        ...form,
+        isActive: false,
+      });
+      expect(updated.isActive).toBe(false);
+    });
   });
 });

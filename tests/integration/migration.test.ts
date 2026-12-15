@@ -2,29 +2,10 @@ import fs from "fs";
 import path from "path";
 import { DataTypes, Sequelize } from "sequelize";
 import { describe, expect, it } from "vitest";
+import { sequelize } from "../../src/backend/models";
 
 describe("Integration - Migration Files Integrity & Execution", () => {
   const migrationsDir = path.resolve(process.cwd(), "src", "backend", "migrations");
-
-  it("should have a migrations directory with at least one baseline migration file", () => {
-    expect(fs.existsSync(migrationsDir)).toBe(true);
-    const files = fs.readdirSync(migrationsDir);
-    const migrationFiles = files.filter((f) => f.endsWith(".js") || f.endsWith(".ts"));
-    expect(migrationFiles.length).toBeGreaterThan(0);
-  });
-
-  it("should export valid up and down migration hooks in baseline migration file", async () => {
-    const files = fs.readdirSync(migrationsDir);
-    const baselineFile = files.find((f) => f.includes("initial-schema"));
-    expect(baselineFile).toBeDefined();
-
-    const migrationPath = path.join(migrationsDir, baselineFile!);
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    const migration = require(migrationPath);
-
-    expect(typeof migration.up).toBe("function");
-    expect(typeof migration.down).toBe("function");
-  });
 
   it("should successfully execute up and down migrations for all migration files sequentially on an isolated database", async () => {
     const testDb = new Sequelize("sqlite::memory:", {
@@ -77,6 +58,37 @@ describe("Integration - Migration Files Integrity & Execution", () => {
     expect(tablesAfterRollback).not.toContain("orders");
     expect(tablesAfterRollback).not.toContain("retail_sales");
     expect(tablesAfterRollback).not.toContain("retail_products");
+
+    await testDb.close();
+  });
+
+  // Tests build their schema from the models, so a column added to a model
+  // without a migration would otherwise only fail in production.
+  it("should give every model exactly the columns its migrations create", async () => {
+    const testDb = new Sequelize("sqlite::memory:", {
+      logging: false,
+      dialectModule: require("sqlite3"),
+    });
+    const queryInterface = testDb.getQueryInterface();
+    for (const file of fs.readdirSync(migrationsDir).sort()) {
+      await require(path.join(migrationsDir, file)).up(queryInterface, Sequelize);
+    }
+
+    // Only PostgreSQL models use snake_case names, as the migrations do.
+    const toSnakeCase = (name: string) =>
+      name.replace(/[A-Z]/g, (letter) => `_${letter.toLowerCase()}`);
+
+    const models = Object.values(sequelize.models);
+    expect(models.length).toBeGreaterThan(0);
+    for (const model of models) {
+      const table = await queryInterface.describeTable(
+        model.getTableName() as string,
+      );
+      const columns = Object.values(model.getAttributes())
+        .filter((attribute) => !(attribute.type instanceof DataTypes.VIRTUAL))
+        .map((attribute) => toSnakeCase(attribute.field!));
+      expect(columns.sort(), model.name).toEqual(Object.keys(table).sort());
+    }
 
     await testDb.close();
   });

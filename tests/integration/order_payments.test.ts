@@ -1,7 +1,4 @@
-import { beforeAll, describe, expect, it, vi } from "vitest";
-import { reverseOrderPaymentAction } from "../../src/backend/actions/order.actions";
-import * as authContext from "../../src/backend/auth/context";
-import { OrderPayment } from "../../src/backend/models";
+import { beforeAll, describe, expect, it } from "vitest";
 import {
   CustomerService,
   InvoiceService,
@@ -13,11 +10,8 @@ import {
   OrderStatus,
   PaymentMethod,
   PaymentStatus,
-  UserRole,
 } from "../../src/lib/definitions";
 import { setupTestDatabase } from "../helpers/db.setup";
-
-vi.mock("next/cache", () => ({ revalidatePath: vi.fn() }));
 
 const CUSTOMER_ID = 6;
 const USER_ID = 1;
@@ -99,6 +93,24 @@ describe("Integration - Order Payments", () => {
 
       expect((await OrderService.get(order.orderId))?.paymentStatus).toBe(PaymentStatus.PAID);
       expect(await paymentsOf(order.orderId)).toEqual([]);
+    });
+  });
+
+  describe("refusing", () => {
+    it("should not take a second payment for a paid order", async () => {
+      const order = await newOrder();
+      await payDirectly(order.orderId);
+
+      await expect(payDirectly(order.orderId)).rejects.toThrow(/already marked as PAID/);
+      expect(await paymentsOf(order.orderId)).toHaveLength(1);
+    });
+
+    it("should not take payment for a cancelled order", async () => {
+      const order = await newOrder();
+      await OrderService.voidOrder(order.orderId, { reason: "Entered twice" }, USER_ID);
+
+      await expect(payDirectly(order.orderId)).rejects.toThrow(/cancelled order/);
+      expect(await paymentsOf(order.orderId)).toHaveLength(0);
     });
   });
 
@@ -248,33 +260,6 @@ describe("Integration - Order Payments", () => {
       expect(after.total - before.total).toBeCloseTo(direct.totalAmount + 5, 2);
       expect((after.byMethod.CASH ?? 0) - (before.byMethod.CASH ?? 0)).toBeCloseTo(direct.totalAmount, 2);
       expect((after.byMethod.GCASH ?? 0) - (before.byMethod.GCASH ?? 0)).toBeCloseTo(5, 2);
-    });
-  });
-
-  describe("reverseOrderPaymentAction", () => {
-    const signInAs = (role: UserRole) =>
-      vi.spyOn(authContext, "getAuthContext").mockResolvedValue({
-        user: { userId: USER_ID, name: "Test", username: "test", role },
-      });
-
-    it.each([UserRole.ADMIN, UserRole.MANAGER])("should allow %s", async (role) => {
-      const order = await newOrder();
-      await payDirectly(order.orderId);
-      const [payment] = await paymentsOf(order.orderId);
-      signInAs(role);
-
-      expect((await reverseOrderPaymentAction(payment.id, { reason: "Mistake" })).success).toBe(true);
-    });
-
-    it.each([UserRole.CASHIER, UserRole.DELIVERY])("should refuse %s", async (role) => {
-      const order = await newOrder();
-      await payDirectly(order.orderId);
-      const [payment] = await paymentsOf(order.orderId);
-      signInAs(role);
-
-      const res = await reverseOrderPaymentAction(payment.id, { reason: "Mistake" });
-      expect(res).toMatchObject({ error: expect.stringMatching(/Forbidden/) });
-      expect((await OrderPayment.findByPk(payment.id))?.reversedAt).toBeNull();
     });
   });
 });

@@ -42,22 +42,6 @@ describe("Integration - Order Service & Workflows", () => {
   });
 
   describe("Order Creation & Financial Totals", () => {
-    it("should create order and calculate item discounts accurately", async () => {
-      const created = await OrderService.create(
-        {
-          customerId: 1,
-          status: OrderStatus.PENDING,
-          paymentStatus: "UNPAID",
-          items: [{ productId: 1, quantity: 2, unitPrice: 50.0 }],
-        },
-        1,
-      );
-
-      expect(created.orderId).toBeDefined();
-      expect(created.totalAmount).toBeDefined();
-      expect(created.orderDetails).toHaveLength(1);
-    });
-
     it("should add the surcharge staff set to the order total", async () => {
       const order = (surcharge?: number, quantity = 1) =>
         OrderService.create(
@@ -311,7 +295,7 @@ describe("Integration - Order Service & Workflows", () => {
       consoleSpy.mockRestore();
     });
 
-    it("should reject invalid status transitions", async () => {
+    it("should reject a status that doesn't exist", async () => {
       const order = await OrderService.create(
         {
           customerId: 1,
@@ -326,20 +310,31 @@ describe("Integration - Order Service & Workflows", () => {
         OrderService.updateStatus(order.orderId, "INVALID_STATUS" as any),
       ).rejects.toThrow(/Invalid order status/i);
     });
+
+    it.each([
+      [OrderStatus.DELIVERED, OrderStatus.PENDING],
+      [OrderStatus.DELIVERED, OrderStatus.OUT_FOR_DELIVERY],
+      [OrderStatus.CANCELLED, OrderStatus.PENDING],
+      [OrderStatus.CANCELLED, OrderStatus.DELIVERED],
+    ])("should refuse moving a %s order to %s", async (from, to) => {
+      const order = await OrderService.create(
+        {
+          customerId: 1,
+          status: from,
+          paymentStatus: "UNPAID",
+          items: [{ productId: 1, quantity: 1 }],
+        } as any,
+        1,
+      );
+
+      await expect(
+        OrderService.updateStatus(order!.orderId, to),
+      ).rejects.toThrow(/Invalid status transition|Cannot change status/);
+      expect((await OrderService.get(order!.orderId))?.status).toBe(from);
+    });
   });
 
   describe("Pagination & Query Filters", () => {
-    it("should query orders with pagination and summary metrics", async () => {
-      const result = await OrderService.getAll({
-        page: 1,
-        limit: 10,
-      });
-
-      expect(result.rows).toBeDefined();
-      expect(result.pagination).toBeDefined();
-      expect(result.summary).toBeDefined();
-    });
-
     it("should support customer name sorting without subQuery errors", async () => {
       const result = await OrderService.getAll({
         sort: "customer.name",

@@ -54,8 +54,8 @@ const ChangePasswordModalContent = () => {
   if (!isChangePasswordModalOpen) return null;
 
   const onSubmit = async (data: ChangePasswordData) => {
-    try {
-      startTransition(async () => {
+    startTransition(async () => {
+      try {
         if (editingUser?.userId) {
           const res = await changePasswordAction(editingUser.userId, data);
           if (!res.success) {
@@ -69,14 +69,14 @@ const ChangePasswordModalContent = () => {
         reset();
         setChangePasswordModalOpen(false, null);
         router.refresh();
-      });
-    } catch (err) {
-      toast.add({
-        type: "error",
-        priority: "high",
-        title: errorMessage(err) || "Failed to change password",
-      });
-    }
+      } catch (err) {
+        toast.add({
+          type: "error",
+          priority: "high",
+          title: errorMessage(err) || "Failed to change password",
+        });
+      }
+    });
   };
 
   return (

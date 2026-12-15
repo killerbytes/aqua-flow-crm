@@ -31,13 +31,17 @@ const rejectStockFields = (input: unknown) => {
 };
 
 /** Only one product is the default, so the previous one gives it up. */
-const clearDefaultProduct = async (exceptProductId?: number) => {
+const clearDefaultProduct = async (
+  transaction: Transaction,
+  exceptProductId?: number,
+) => {
   const existingDefault = await ProductInventory.findOne({
     where: { isDefault: true },
+    transaction,
   });
   if (existingDefault && existingDefault.productId !== exceptProductId) {
     existingDefault.isDefault = false;
-    await existingDefault.save();
+    await existingDefault.save({ transaction });
   }
 };
 
@@ -58,9 +62,14 @@ export class ProductService {
     rejectStockFields(input);
     const validatedData = ProductDetailsSchema.parse(input);
     try {
-      if (validatedData.isDefault) await clearDefaultProduct();
-      const product = await ProductInventory.create(validatedData);
-      return product ? toPlain(product) : undefined;
+      // One transaction, so a failed save leaves the old default in place.
+      return await sequelize.transaction(async (t) => {
+        if (validatedData.isDefault) await clearDefaultProduct(t);
+        const product = await ProductInventory.create(validatedData, {
+          transaction: t,
+        });
+        return product ? toPlain(product) : undefined;
+      });
     } catch (error) {
       handleServiceError(error);
     }
@@ -73,12 +82,14 @@ export class ProductService {
     if (!product) throw new Error("Product not found");
 
     try {
-      if (validatedData.isDefault) {
-        await clearDefaultProduct(product.productId);
-      }
+      return await sequelize.transaction(async (t) => {
+        if (validatedData.isDefault) {
+          await clearDefaultProduct(t, product.productId);
+        }
 
-      await product.update(validatedData);
-      return product ? toPlain(product) : undefined;
+        await product.update(validatedData, { transaction: t });
+        return product ? toPlain(product) : undefined;
+      });
     } catch (error) {
       handleServiceError(error);
     }

@@ -266,31 +266,6 @@ describe("Integration - Voiding Invoices", () => {
       });
     const input = { reason: "Billed in error" };
 
-    it.each([UserRole.ADMIN, UserRole.MANAGER])("should allow %s", async (role) => {
-      const { invoice } = await newInvoice();
-      signInAs(role);
-
-      const res = await voidInvoiceAction(invoice.invoiceId, input);
-
-      expect(res.success).toBe(true);
-    });
-
-    it.each([UserRole.CASHIER, UserRole.DELIVERY])(
-      "should refuse %s",
-      async (role) => {
-        const { invoice } = await newInvoice();
-        signInAs(role);
-
-        const res = await voidInvoiceAction(invoice.invoiceId, input);
-
-        expect(res).toMatchObject({
-          error: expect.stringMatching(/Forbidden/),
-        });
-        const saved = await InvoiceService.get(invoice.invoiceId);
-        expect(saved?.status).toBe(InvoiceStatus.UNPAID);
-      },
-    );
-
     it("should return a field error for a missing reason", async () => {
       const { invoice } = await newInvoice();
       signInAs(UserRole.ADMIN);

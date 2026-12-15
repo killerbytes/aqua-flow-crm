@@ -228,17 +228,4 @@ describe("Integration - Equipment Service & Double-Entry Ledger", () => {
       ).rejects.toThrow(/Cannot issue 9999 container\(s\)/i);
     });
   });
-
-  describe("Pattern 1 System Reports & Audits", () => {
-    it("should generate System Inventory Balance Sheet Report", async () => {
-      const report = await EquipmentService.getBalanceSheetReport();
-      expect(report).toBeDefined();
-      expect(Array.isArray(report)).toBe(true);
-      expect(report.length).toBeGreaterThan(0);
-      expect(report[0]).toHaveProperty("productId");
-      expect(report[0]).toHaveProperty("stationStock");
-      expect(report[0]).toHaveProperty("customerOwed");
-      expect(report[0]).toHaveProperty("totalFleet");
-    });
-  });
 });

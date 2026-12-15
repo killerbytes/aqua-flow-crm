@@ -230,16 +230,6 @@ describe("Unit - Order Status and Voiding Rules", () => {
       });
     });
 
-    it("should be refused for Delivery staff", async () => {
-      signInAs(DELIVERY);
-      const voidOrder = mockVoid();
-      voidOrder.mockClear();
-
-      const res = await voidOrderAction(1, { reason: "Entered twice" });
-      expect(res).toMatchObject({ error: expect.stringMatching(/Forbidden/) });
-      expect(voidOrder).not.toHaveBeenCalled();
-    });
-
     it("should need a reason", async () => {
       signInAs(ADMIN);
       const voidOrder = mockVoid();
@@ -248,16 +238,6 @@ describe("Unit - Order Status and Voiding Rules", () => {
       const res = await voidOrderAction(1, { reason: " " });
       expect(res.success).toBe(false);
       expect(voidOrder).not.toHaveBeenCalled();
-    });
-
-    it("should be the only way to cancel, so a reason is always recorded", async () => {
-      signInAs(ADMIN);
-      const update = mockStatusUpdate();
-      update.mockClear();
-
-      const res = await updateOrderStatusAction(1, OrderStatus.CANCELLED);
-      expect(res.success).toBe(false);
-      expect(update).not.toHaveBeenCalled();
     });
   });
 });

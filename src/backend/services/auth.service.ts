@@ -1,5 +1,8 @@
 import { toPlain } from "../models/plain";
 import { comparePassword, hashPassword, signToken } from "@/lib/auth";
+import { UserRole } from "@/lib/definitions";
+import { Transaction } from "sequelize";
+import { sequelize } from "../db/database";
 import { User } from "../models";
 import { loginThrottle, retryMessage } from "../lib/login-throttle";
 import {
@@ -8,6 +11,7 @@ import {
   UserFormUpdateSchema,
   UserSchema,
 } from "../schemas/zodSchemas";
+import { handleServiceError } from "./errorHandler";
 
 export class AuthenticationError extends Error {}
 
@@ -107,35 +111,67 @@ export class AuthService {
     role: string;
   }) {
     const { password, ...fields } = UserSchema.parse(input);
-    const user = await User.create({
-      ...fields,
-      passwordHash: await hashPassword(password),
-    });
-    return toSafeUser(user);
+    const passwordHash = await hashPassword(password);
+    try {
+      return toSafeUser(await User.create({ ...fields, passwordHash }));
+    } catch (error) {
+      handleServiceError(error);
+    }
   }
 
+  /**
+   * Edits a user. The last active Admin can't be deactivated or given another
+   * role, because only an Admin can manage users.
+   */
   static async updateUser(id: number | string, input: unknown) {
     const validatedData = UserFormUpdateSchema.parse(input);
 
-    const user = await User.findByPk(Number(id));
-    if (!user) throw new Error("User not found");
+    return await sequelize.transaction(async (t) => {
+      // Locked so two Admins can't be removed at the same moment, each counting
+      // on the other to stay.
+      const admins = await User.findAll({
+        where: { role: UserRole.ADMIN, isActive: true },
+        order: [["userId", "ASC"]],
+        transaction: t,
+        lock: t.LOCK.UPDATE,
+      });
+      const user = await User.findByPk(Number(id), { transaction: t });
+      if (!user) throw new Error("User not found");
 
-    // Old sessions shouldn't come back to life if the account is reactivated.
-    const activeChanged =
-      validatedData.isActive !== undefined &&
-      validatedData.isActive !== user.isActive;
+      const staysAdmin =
+        validatedData.role === UserRole.ADMIN &&
+        validatedData.isActive !== false;
+      if (
+        !staysAdmin &&
+        admins.length === 1 &&
+        admins[0].userId === user.userId
+      ) {
+        throw new Error(
+          "Can't deactivate or change the role of the last active Admin",
+        );
+      }
 
-    await user.update(validatedData);
-    if (activeChanged) {
-      await AuthService.revokeSessions(user.userId);
-      await user.reload();
-    }
-    return toPlain(user);
+      // Old sessions shouldn't come back to life if the account is reactivated.
+      const activeChanged =
+        validatedData.isActive !== undefined &&
+        validatedData.isActive !== user.isActive;
+
+      try {
+        await user.update(validatedData, { transaction: t });
+      } catch (error) {
+        handleServiceError(error);
+      }
+      if (activeChanged) {
+        await AuthService.revokeSessions(user.userId, t);
+        await user.reload({ transaction: t });
+      }
+      return toPlain(user);
+    });
   }
 
   /** Cancels every session the user has, on every device. */
-  static async revokeSessions(userId: number) {
-    await User.increment("tokenVersion", { where: { userId } });
+  static async revokeSessions(userId: number, transaction?: Transaction) {
+    await User.increment("tokenVersion", { where: { userId }, transaction });
   }
 
   static async changePassword(id: number, input: ChangePasswordData) {

@@ -84,8 +84,8 @@ export const UserFormModalContent = () => {
   if (!isUserModalOpen) return null;
 
   const onSubmit = async (data: UserFormData) => {
-    try {
-      startTransition(async () => {
+    startTransition(async () => {
+      try {
         if (isEditing && editingUser?.userId) {
           const res = await updateUserAction(String(editingUser.userId), data);
           if (!res.success) {
@@ -107,14 +107,14 @@ export const UserFormModalContent = () => {
         reset();
         setUserModalOpen(false, null);
         router.refresh();
-      });
-    } catch (err) {
-      toast.add({
-        type: "error",
-        priority: "high",
-        title: errorMessage(err) || "Failed to save user account",
-      });
-    }
+      } catch (err) {
+        toast.add({
+          type: "error",
+          priority: "high",
+          title: errorMessage(err) || "Failed to save user account",
+        });
+      }
+    });
   };
 
   return (

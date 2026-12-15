@@ -92,6 +92,55 @@ describe("Integration - Stock Goes Through the Ledger", () => {
       expect(product.stockWithCustomers).toBe(0);
     });
 
+    it("should keep one default product, the last one set", async () => {
+      const defaults = async () =>
+        (await ProductService.getAll())
+          .filter((product) => product.isDefault)
+          .map((product) => product.productId);
+      const create = async (name: string) =>
+        (await ProductService.create({ name, unitPrice: 35, isDefault: true }))!;
+
+      const first = await create("First Default");
+      expect(await defaults()).toEqual([first.productId]);
+
+      const second = await create("Second Default");
+      expect(await defaults()).toEqual([second.productId]);
+
+      await ProductService.update(first.productId, { isDefault: true });
+      expect(await defaults()).toEqual([first.productId]);
+    });
+
+    it("should keep the old default when saving the new one fails", async () => {
+      const current = (await ProductService.create({
+        name: "Kept Default",
+        unitPrice: 35,
+        isDefault: true,
+      }))!;
+      const other = await newProduct("Failed Default");
+      const isStillDefault = async () =>
+        (await ProductService.get(current.productId))?.isDefault;
+
+      vi.spyOn(ProductInventory, "create").mockRejectedValueOnce(
+        new Error("Save failed"),
+      );
+      await expect(
+        ProductService.create({
+          name: "Never Saved",
+          unitPrice: 35,
+          isDefault: true,
+        }),
+      ).rejects.toThrow("Save failed");
+      expect(await isStillDefault()).toBe(true);
+
+      vi.spyOn(ProductInventory.prototype, "update").mockRejectedValueOnce(
+        new Error("Save failed"),
+      );
+      await expect(
+        ProductService.update(other.productId, { isDefault: true }),
+      ).rejects.toThrow("Save failed");
+      expect(await isStillDefault()).toBe(true);
+    });
+
     it("should refuse stock sent to the actions", async () => {
       vi.spyOn(authContext, "getAuthContext").mockResolvedValue({
         user: { userId: USER_ID, name: "Admin", username: "admin", role: UserRole.ADMIN },

@@ -7,6 +7,7 @@ import {
   OrderService,
 } from "../../src/backend/services";
 import {
+  CustomerStatus,
   EquipmentActionType,
   InvoiceStatus,
   OrderStatus,
@@ -144,6 +145,46 @@ describe("Integration - Deleting Customers", () => {
     await expect(CustomerService.delete(walkIn.customerId)).rejects.toThrow(
       "walk-in",
     );
+  });
+
+  it("should never rename the walk-in account or set it inactive", async () => {
+    const walkIn = await CustomerService.getOrCreateWalkIn();
+    const refused = "can't be renamed or set to inactive";
+
+    await expect(
+      CustomerService.update(walkIn.customerId, { name: "Counter" }),
+    ).rejects.toThrow(refused);
+    await expect(
+      CustomerService.update(walkIn.customerId, {
+        status: CustomerStatus.INACTIVE,
+      }),
+    ).rejects.toThrow(refused);
+
+    // The form sends every field back, so an unchanged name must pass.
+    const updated = await CustomerService.update(walkIn.customerId, {
+      name: walkIn.name,
+      status: walkIn.status,
+      address: "Front counter",
+    });
+    expect(updated.address).toBe("Front counter");
+    expect((await CustomerService.getOrCreateWalkIn()).customerId).toBe(
+      walkIn.customerId,
+    );
+  });
+
+  it("should never give another customer the walk-in account's name", async () => {
+    const { name } = await CustomerService.getOrCreateWalkIn();
+    const refused = "reserved for the walk-in sales account";
+
+    await expect(
+      CustomerService.create({ name, address: "123 Test Street", phone: "" }),
+    ).rejects.toThrow(refused);
+
+    const customer = await newCustomer();
+    await expect(
+      CustomerService.update(customer.customerId, { name }),
+    ).rejects.toThrow(refused);
+    expect(await Customer.count({ where: { name } })).toBe(1);
   });
 
   it("should not issue containers to a deleted customer", async () => {
