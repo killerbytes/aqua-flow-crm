@@ -1,7 +1,10 @@
 "use client";
 
-import { updateOrderStatusAction } from "@/backend/actions";
-import type { Order } from "@/types/models";
+import {
+  getActiveRidersAction,
+  updateOrderStatusAction,
+} from "@/backend/actions";
+import type { Order, Rider } from "@/types/models";
 import { hasRole, RoleGuard } from "@/components/auth/RoleGuard";
 import ConfirmDialog from "@/components/ConfirmDialog";
 import { Button } from "@/components/ui/button";
@@ -12,6 +15,14 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Field, FieldDescription, FieldLabel } from "@/components/ui/field";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { toast } from "@/components/ui/toast";
 import { OrderStatus, PaymentStatus, UserRole } from "@/lib/definitions";
 import { useSessionUser } from "@/components/auth/SessionUser";
@@ -83,20 +94,69 @@ export default function OrderActions({
   const canReturnToPending =
     isDetail && order.status === OrderStatus.OUT_FOR_DELIVERY;
 
+  // The rider picker in the delivery dialogs. Riders load when one opens, and
+  // it starts on the rider already assigned, if they are still active.
+  const [riders, setRiders] = useState<Rider[] | null>(null);
+  const [riderId, setRiderId] = useState<number | null>(null);
+  const loadRiders = (open: boolean) => {
+    if (!open) return;
+    setRiders(null);
+    setRiderId(null);
+    getActiveRidersAction().then((res) => {
+      const active = res.success ? res.data : [];
+      setRiders(active);
+      if (active.some((r) => r.riderId === order.riderId)) {
+        setRiderId(order.riderId);
+      }
+    });
+  };
+  const riderPicker = (required: boolean) => (
+    <Field>
+      <FieldLabel htmlFor={`order-${order.orderId}-rider`}>
+        {required ? "Rider" : "Rider (optional)"}
+      </FieldLabel>
+      <Select
+        value={riderId}
+        onValueChange={(value) => setRiderId(value as number | null)}
+      >
+        <SelectTrigger id={`order-${order.orderId}-rider`}>
+          <SelectValue>
+            {(value) =>
+              riders?.find((r) => r.riderId === value)?.name ??
+              (riders ? "Select a rider..." : "Loading riders...")
+            }
+          </SelectValue>
+        </SelectTrigger>
+        <SelectContent>
+          {riders?.map((r) => (
+            <SelectItem key={r.riderId} value={r.riderId}>
+              {r.name}
+            </SelectItem>
+          ))}
+        </SelectContent>
+      </Select>
+      {riders?.length === 0 && (
+        <FieldDescription>
+          No active riders. Add one on the Riders page.
+        </FieldDescription>
+      )}
+    </Field>
+  );
+
   // Resolves once the update and refresh are done, so ConfirmDialog can close.
-  const handleClick = (status: OrderStatus) =>
+  const handleClick = (status: OrderStatus, rider?: number | null) =>
     new Promise<void>((resolve) =>
       startTransition(async () => {
         try {
-          await updateStatus(status);
+          await updateStatus(status, rider);
         } finally {
           resolve();
         }
       }),
     );
 
-  const updateStatus = async (status: OrderStatus) => {
-    const res = await updateOrderStatusAction(order.orderId, status);
+  const updateStatus = async (status: OrderStatus, rider?: number | null) => {
+    const res = await updateOrderStatusAction(order.orderId, status, rider);
     if (!res.success) {
       toast.add({
         type: "error",
@@ -120,12 +180,7 @@ export default function OrderActions({
       onClick={(e) => e.stopPropagation()}
     >
       <RoleGuard
-        allowedRoles={[
-          UserRole.ADMIN,
-          UserRole.MANAGER,
-          UserRole.CASHIER,
-          UserRole.DELIVERY,
-        ]}
+        allowedRoles={[UserRole.ADMIN, UserRole.MANAGER, UserRole.CASHIER]}
       >
         <div className="ml-auto flex items-center gap-2">
           <RoleGuard
@@ -155,9 +210,13 @@ export default function OrderActions({
           {order.status === OrderStatus.PENDING && (
             <ConfirmDialog
               isLoading={isPending}
-              onConfirm={() => handleClick(OrderStatus.OUT_FOR_DELIVERY)}
+              onConfirm={() =>
+                handleClick(OrderStatus.OUT_FOR_DELIVERY, riderId)
+              }
+              onOpenChange={loadRiders}
               title="Mark order as out for delivery?"
-              description=""
+              description="Assign the rider now, or when it's delivered."
+              body={riderPicker(false)}
               actionButtonText="Out For Delivery"
             >
               <Button
@@ -171,9 +230,12 @@ export default function OrderActions({
           {order.status === OrderStatus.OUT_FOR_DELIVERY && (
             <ConfirmDialog
               isLoading={isPending}
-              onConfirm={() => handleClick(OrderStatus.DELIVERED)}
+              onConfirm={() => handleClick(OrderStatus.DELIVERED, riderId)}
+              onOpenChange={loadRiders}
               title="Mark order as delivered?"
-              description=""
+              description="Confirm or change the rider who delivered it."
+              body={riderPicker(true)}
+              disabled={riderId === null}
               actionButtonText="Mark as Delivered"
             >
               <Button size={size} className="bg-green-500 hover:bg-green-600">

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it, vi } from "vitest";
-import { Order } from "../../src/backend/models";
+import { Order, Rider } from "../../src/backend/models";
 import { InvoiceService, ProductService } from "../../src/backend/services";
 import { OrderService } from "../../src/backend/services/order.service";
 import { OrderStatus } from "../../src/lib/definitions";
@@ -244,9 +244,12 @@ describe("Integration - Order Service & Workflows", () => {
         1,
       );
 
+      const rider = await Rider.create({ name: "Rita Rider" });
       const outForDelivery = await OrderService.updateStatus(
         order.orderId,
         OrderStatus.OUT_FOR_DELIVERY,
+        undefined,
+        rider.riderId,
       );
       expect(outForDelivery.status).toBe(OrderStatus.OUT_FOR_DELIVERY);
 

@@ -123,16 +123,17 @@ describe("Unit - Order Server Actions", () => {
     });
   });
 
-  it("should pass the signed-in user to a status update, to record who delivered", async () => {
-    signInAs(UserRole.DELIVERY, 8);
+  it("should pass the signed-in user and the rider to a status update", async () => {
+    signInAs(UserRole.CASHIER, 8);
 
-    const res = await updateOrderStatusAction(101, OrderStatus.DELIVERED);
+    const res = await updateOrderStatusAction(101, OrderStatus.DELIVERED, 4);
 
     expect(res.success).toBe(true);
     expect(OrderService.updateStatus).toHaveBeenCalledWith(
       101,
       OrderStatus.DELIVERED,
-      sessionUser(UserRole.DELIVERY, 8),
+      sessionUser(UserRole.CASHIER, 8),
+      4,
     );
     expect(revalidatePath).toHaveBeenCalledWith("/orders");
   });

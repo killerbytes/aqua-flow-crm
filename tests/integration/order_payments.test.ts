@@ -4,6 +4,7 @@ import {
   InvoiceService,
   OrderService,
 } from "../../src/backend/services";
+import { Rider } from "../../src/backend/models";
 import { DashboardService } from "../../src/backend/services/dashboard.service";
 import {
   InvoiceStatus,
@@ -187,7 +188,13 @@ describe("Integration - Order Payments", () => {
       const order = await newOrder(OrderStatus.PENDING);
       expect((await OrderService.get(order.orderId))?.deliveredAt).toBeNull();
 
-      await OrderService.updateStatus(order.orderId, OrderStatus.OUT_FOR_DELIVERY, { userId: USER_ID });
+      const rider = await Rider.create({ name: "Rita Rider" });
+      await OrderService.updateStatus(
+        order.orderId,
+        OrderStatus.OUT_FOR_DELIVERY,
+        { userId: USER_ID },
+        rider.riderId,
+      );
       expect((await OrderService.get(order.orderId))?.deliveredAt).toBeNull();
 
       const before = Date.now();

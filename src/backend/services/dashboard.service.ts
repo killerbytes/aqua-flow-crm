@@ -22,7 +22,7 @@ import {
   ProductInventory,
   RetailProduct,
   RetailSale,
-  User,
+  Rider,
 } from "../models";
 import { WALK_IN_CUSTOMER_NAME } from "./customer.service";
 import { EquipmentService } from "./equipment.service";
@@ -204,27 +204,21 @@ export class DashboardService {
     }));
   }
 
-  /** Orders delivered today, per person who marked them delivered. */
+  /** Orders delivered today, per rider. Orders without a rider are left out. */
   static async getDeliveriesByDriver(start: Date, end: Date) {
     const orders = await Order.findAll({
-      attributes: ["deliveredBy"],
+      attributes: ["riderId"],
       where: {
         status: OrderStatus.DELIVERED,
         deliveredAt: { [Op.gte]: start, [Op.lt]: end },
+        riderId: { [Op.ne]: null },
       },
-      include: [
-        {
-          model: User,
-          as: "deliveredByUser",
-          attributes: ["name"],
-          paranoid: false,
-        },
-      ],
+      include: [{ model: Rider, as: "rider", attributes: ["name"] }],
     });
 
     const counts = new Map<string, number>();
     for (const order of orders) {
-      const name = order.deliveredByUser?.name ?? "Not recorded";
+      const name = order.rider?.name ?? "Unknown rider";
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     return [...counts]

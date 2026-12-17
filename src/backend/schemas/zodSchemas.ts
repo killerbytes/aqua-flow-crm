@@ -208,6 +208,21 @@ export const RetailProductSchema = z.object({
     .optional(),
 });
 
+/** A delivery rider. An empty phone is stored as null. */
+export const RiderSchema = z.object({
+  name: z.string().trim().min(2, "Rider name must be at least 2 characters"),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^(?:\+63|0)\s?9\d{2}[\s-]?\d{3}[\s-]?\d{4}$/, {
+      message: "Invalid mobile number",
+    })
+    .or(z.literal(""))
+    .nullable()
+    .optional(),
+  isActive: z.boolean().optional(),
+});
+
 /**
  * A retail sale as staff record it. Prices always come from the database, so
  * there is no price field; the discount is the one amount staff set. Without
@@ -293,3 +308,4 @@ export type RetailStockAdjustmentFormData = z.infer<
   typeof RetailStockAdjustmentSchema
 >;
 export type VoidRetailSaleFormData = z.infer<typeof VoidRetailSaleSchema>;
+export type RiderFormData = z.infer<typeof RiderSchema>;

@@ -42,6 +42,7 @@ describe("Integration - Migration Files Integrity & Execution", () => {
     expect(tables).toContain("retail_sales");
     expect(tables).toContain("retail_sale_items");
     expect(tables).toContain("retail_stock_entries");
+    expect(tables).toContain("riders");
 
     // Execute DOWN migrations in reverse order (Rollback)
     for (const file of [...files].reverse()) {

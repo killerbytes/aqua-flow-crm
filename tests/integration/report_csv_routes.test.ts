@@ -3,7 +3,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { AuthService } from "../../src/backend/services/auth.service";
 import { RetailProductService } from "../../src/backend/services/retail.service";
 import { businessDateKey } from "../../src/lib/business-time";
-import { RetailStockEntryType, UserRole } from "../../src/lib/definitions";
+import { RetailStockEntryType } from "../../src/lib/definitions";
 import { setupTestDatabase } from "../helpers/db.setup";
 
 /**
@@ -73,12 +73,6 @@ describe("Integration - Report CSV Downloads", () => {
 
   beforeAll(async () => {
     await setupTestDatabase();
-    await AuthService.createUser({
-      name: "Rider",
-      username: "rider",
-      password: "pass",
-      role: UserRole.DELIVERY,
-    });
   });
 
   beforeEach(() => {
@@ -105,7 +99,6 @@ describe("Integration - Report CSV Downloads", () => {
       slugs.flatMap((slug) => [
         [slug, "manager", "/"],
         [slug, "cashier", "/"],
-        [slug, "rider", "/orders"],
       ]),
     )("should turn the %s CSV away from %s", async (slug, username, target) => {
       await signInAs(username);
