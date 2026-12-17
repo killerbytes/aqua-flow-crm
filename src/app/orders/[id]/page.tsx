@@ -2,6 +2,7 @@ import { requirePagePermission } from "@/backend/auth/context";
 import {
   ArrowLeft,
   Ban,
+  Bike,
   CalendarDays,
   Check,
   Clock,
@@ -416,11 +417,16 @@ export default async function OrderDetailsPage({
               {order.deliveredAt && (
                 <InfoRow
                   icon={<UserCheck className="size-4" />}
-                  label="Delivered by"
+                  label="Marked delivered by"
                 >
                   {deliveredBy || (
                     <span className="text-muted-foreground">Not recorded</span>
                   )}
+                </InfoRow>
+              )}
+              {order.rider && (
+                <InfoRow icon={<Bike className="size-4" />} label="Rider">
+                  {order.rider.name}
                 </InfoRow>
               )}
               {order.voidedAt && (

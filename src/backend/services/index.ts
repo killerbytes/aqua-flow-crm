@@ -8,5 +8,6 @@ export * from "./finance-report.service";
 export * from "./inventory.service";
 export * from "./invoice.service";
 export * from "./retail.service";
+export * from "./rider.service";
 export * from "./errorHandler";
 

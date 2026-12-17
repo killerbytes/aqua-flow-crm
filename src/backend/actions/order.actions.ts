@@ -64,7 +64,12 @@ export const updateOrderAction = createProtectedAction({
 
 export const updateOrderStatusAction =createProtectedAction({
   permission: "UPDATE_DELIVERY_STATUS",
-  handler: async (ctx, id: number | string, status: OrderStatus) => {
+  handler: async (
+    ctx,
+    id: number | string,
+    status: OrderStatus,
+    riderId?: number | null,
+  ) => {
     // Cancelling goes through voidOrderAction, which records a reason.
     if (status === OrderStatus.CANCELLED) {
       throw new Error("Orders are cancelled by voiding them");
@@ -74,8 +79,9 @@ export const updateOrderStatusAction =createProtectedAction({
       `[updateOrderStatusAction] Updating order #${id} status to ${status} by user:`,
       ctx.user,
     );
-    const result = await OrderService.updateStatus(id, status, ctx.user);
+    const result = await OrderService.updateStatus(id, status, ctx.user, riderId);
     revalidatePath("/orders");
+    revalidatePath(`/orders/${id}`);
     return result;
   },
 });

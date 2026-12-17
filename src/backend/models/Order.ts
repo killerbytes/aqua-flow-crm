@@ -13,6 +13,7 @@ import { OrderDetail } from "./OrderDetail";
 import type { OrderPayment } from "./OrderPayment";
 import { moneyColumn } from "./moneyColumn";
 import { columns } from "./plain";
+import type { Rider } from "./Rider";
 import { User } from "./User";
 
 export class Order extends Model<
@@ -35,7 +36,10 @@ export class Order extends Model<
 
   declare createdBy: number;
   declare deliveredAt: Date | null;
+  /** Staff who marked the order delivered. */
   declare deliveredBy: number | null;
+  /** Who takes the order out. Optional out for delivery, required to deliver it. */
+  declare riderId: CreationOptional<number | null>;
   declare voidedAt: Date | null;
   declare voidedBy: number | null;
   declare voidReason: string | null;
@@ -49,6 +53,7 @@ export class Order extends Model<
   declare orderPayments?: NonAttribute<OrderPayment[]>;
   declare deliveredByUser?: NonAttribute<User>;
   declare voidedByUser?: NonAttribute<User>;
+  declare rider?: NonAttribute<Rider>;
 }
 Order.init(
   columns<Order>({
@@ -77,6 +82,7 @@ Order.init(
     createdBy: { type: DataTypes.INTEGER, allowNull: false },
     deliveredAt: { type: DataTypes.DATE, allowNull: true, field: "delivered_at" },
     deliveredBy: { type: DataTypes.INTEGER, allowNull: true, field: "delivered_by" },
+    riderId: { type: DataTypes.INTEGER, allowNull: true, field: "rider_id" },
     voidedAt: { type: DataTypes.DATE, allowNull: true, field: "voided_at" },
     voidedBy: { type: DataTypes.INTEGER, allowNull: true, field: "voided_by" },
     voidReason: { type: DataTypes.TEXT, allowNull: true, field: "void_reason" },

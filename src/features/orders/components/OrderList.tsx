@@ -111,6 +111,24 @@ export default function OrderList({ orders }: OrderListProps) {
           ),
         }),
 
+        columnHelper.accessor("rider.name", {
+          id: "rider",
+          header: "Rider",
+          cell: (info) => {
+            const rider = info.row.original.rider;
+            if (!rider) return <span className="text-muted-foreground">—</span>;
+            return (
+              <Link
+                onClick={(e) => e.stopPropagation()}
+                href={`/orders?riderId=${rider.riderId}&status=DELIVERED&range=all`}
+                className="text-primary hover:underline"
+                title={`Orders delivered by ${rider.name}`}
+              >
+                {rider.name}
+              </Link>
+            );
+          },
+        }),
         columnHelper.accessor("totalAmount", {
           header: ({ column }) => {
             return <ColumnSort column={column}>Total Amount</ColumnSort>;

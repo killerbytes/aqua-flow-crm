@@ -20,7 +20,7 @@ vi.mock("../../../src/backend/db/database", async (importOriginal) => ({
   initDatabase: vi.fn().mockResolvedValue(undefined),
 }));
 
-const { ADMIN, MANAGER, CASHIER, DELIVERY } = UserRole;
+const { ADMIN, MANAGER, CASHIER } = UserRole;
 
 const PAGES: Record<string, PermissionAction> = {
   "page.tsx": "VIEW_DASHBOARD",
@@ -52,6 +52,7 @@ const PAGES: Record<string, PermissionAction> = {
   "reports/retail-stock/page.tsx": "VIEW_REPORTS",
   "reports/retail-stock/print/page.tsx": "VIEW_REPORTS",
   "retail/page.tsx": "VIEW_RETAIL",
+  "riders/page.tsx": "MANAGE_RIDERS",
   "users/page.tsx": "VIEW_USERS",
 };
 
@@ -113,7 +114,9 @@ describe("Unit - Page Permissions", () => {
     ["VIEW_CUSTOMERS", [ADMIN, MANAGER, CASHIER]],
     ["VIEW_PRODUCTS", [ADMIN, MANAGER, CASHIER]],
     ["VIEW_INVOICES", [ADMIN, MANAGER, CASHIER]],
-    ["VIEW_ORDERS", [ADMIN, MANAGER, CASHIER, DELIVERY]],
+    ["VIEW_ORDERS", [ADMIN, MANAGER, CASHIER]],
+    ["UPDATE_DELIVERY_STATUS", [ADMIN, MANAGER, CASHIER]],
+    ["MANAGE_RIDERS", [ADMIN, MANAGER, CASHIER]],
     ["CANCEL_ORDER", [ADMIN, MANAGER]],
     ["VOID_PENDING_ORDER", [ADMIN, MANAGER, CASHIER]],
     ["VOID_INVOICE", [ADMIN, MANAGER]],
@@ -140,7 +143,6 @@ describe("Unit - Page Permissions", () => {
     expect(getPageRedirect(ADMIN, "VIEW_USERS")).toBeNull();
     expect(getPageRedirect(MANAGER, "VIEW_USERS")).toBeNull();
     expect(getPageRedirect(CASHIER, "VIEW_USERS")).toBe("/");
-    expect(getPageRedirect(DELIVERY, "VIEW_USERS")).toBe("/orders");
   });
 
   it("should never redirect a role to a page it can't open", () => {
@@ -171,20 +173,20 @@ describe("Unit - Order Status and Voiding Rules", () => {
       .spyOn(OrderService, "updateStatus")
       .mockResolvedValue({ orderId: 1 } as any);
 
-  describe("Delivery staff", () => {
+  describe("Moving an order along its delivery steps", () => {
     it.each([
       OrderStatus.OUT_FOR_DELIVERY,
       OrderStatus.DELIVERED,
       OrderStatus.PENDING,
-    ])("should be able to move an order to %s", async (status) => {
-      signInAs(DELIVERY);
+    ])("should let a Cashier move an order to %s", async (status) => {
+      signInAs(CASHIER);
       mockStatusUpdate();
 
       expect((await updateOrderStatusAction(1, status)).success).toBe(true);
     });
 
-    it("should not be able to cancel by setting the status", async () => {
-      signInAs(DELIVERY);
+    it("should not cancel by setting the status", async () => {
+      signInAs(CASHIER);
       const update = mockStatusUpdate();
       update.mockClear();
 

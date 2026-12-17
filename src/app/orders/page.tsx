@@ -1,7 +1,11 @@
 import { requirePagePermission } from "@/backend/auth/context";
 import { initDatabase } from "@/backend/db/database";
 import { checkPermission } from "@/backend/rbac/permissions";
-import { OrderService, type OrderListPage } from "@/backend/services";
+import {
+  OrderService,
+  RiderService,
+  type OrderListPage,
+} from "@/backend/services";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import PageHeader from "@/components/shared/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -45,6 +49,8 @@ interface OrdersPageProps {
     status?: string;
     customerId?: number;
     paymentStatus?: PaymentStatus;
+    /** Only this rider's orders. */
+    riderId?: string;
     sort?: string;
     order?: "ASC" | "DESC";
   }>;
@@ -88,6 +94,8 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   const status = Object.values(OrderStatus).find(
     (value) => value === params?.status,
   );
+  const riderId = Number(params?.riderId) || undefined;
+  const rider = riderId ? await RiderService.get(riderId) : undefined;
 
   try {
     orders = await OrderService.getAll({
@@ -99,6 +107,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
         startDate,
         endDate,
         paymentStatus: params?.paymentStatus,
+        riderId,
       },
       sort,
       order,
@@ -258,7 +267,11 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
 
       <Card>
         <CardContent className="space-y-4">
-          <OrderListFilter startDate={startDate} endDate={endDate} />
+          <OrderListFilter
+            startDate={startDate}
+            endDate={endDate}
+            riderName={rider?.name}
+          />
           <OrderList orders={orders} />
         </CardContent>
       </Card>
