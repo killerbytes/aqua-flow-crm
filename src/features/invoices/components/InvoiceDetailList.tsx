@@ -13,6 +13,10 @@ import { motion } from "framer-motion";
 import { useRouter } from "next/navigation";
 import React from "react";
 
+/** How an invoice line is named: its order, or its retail sale. */
+export const lineLabel = (detail: InvoiceDetail) =>
+  detail.orderId ? `#${detail.orderId}` : `Retail #${detail.retailSaleId}`;
+
 export default function InvoiceDetailList({
   invoiceDetails,
 }: {
@@ -23,14 +27,16 @@ export default function InvoiceDetailList({
   const columnHelper = createColumnHelper<InvoiceDetail>();
   const columns = React.useMemo(
     () => [
-      columnHelper.accessor("orderId", {
+      columnHelper.accessor((row) => lineLabel(row), {
+        id: "lineId",
         header: "ID",
         size: 50,
-        cell: (info) => <MonoText>#{info.getValue()}</MonoText>,
+        cell: (info) => <MonoText>{info.getValue()}</MonoText>,
       }),
-      columnHelper.accessor("createdAt", {
+      columnHelper.accessor((row) => row.order?.createdAt ?? row.retailSale?.soldAt, {
+        id: "lineDate",
         header: ({ column }) => {
-          return <ColumnSort column={column}>Order Date</ColumnSort>;
+          return <ColumnSort column={column}>Date</ColumnSort>;
         },
         cell: (info) => <MonoText>{formatDate(info.getValue())}</MonoText>,
       }),
@@ -38,13 +44,16 @@ export default function InvoiceDetailList({
       columnHelper.accessor((row) => row.order?.status, {
         id: "orderStatus",
         header: "Status",
-        cell: (info) => (
-          <ColorBadge colorMap={ORDER_STATUS_BADGE_COLOR}>
-            {info.getValue()}
-          </ColorBadge>
-        ),
+        cell: (info) =>
+          info.getValue() ? (
+            <ColorBadge colorMap={ORDER_STATUS_BADGE_COLOR}>
+              {info.getValue()}
+            </ColorBadge>
+          ) : (
+            <span className="text-sm text-muted-foreground">Retail sale</span>
+          ),
       }),
-      columnHelper.accessor((row) => row.order?.paymentStatus, {
+      columnHelper.accessor((row) => (row.order ?? row.retailSale)?.paymentStatus, {
         id: "orderPaymentStatus",
         header: "Payment Status",
         cell: (info) => (
@@ -53,7 +62,7 @@ export default function InvoiceDetailList({
           </ColorBadge>
         ),
       }),
-      columnHelper.accessor((row) => row.order?.totalAmount, {
+      columnHelper.accessor((row) => (row.order ?? row.retailSale)?.totalAmount, {
         id: "orderAmount",
         header: ({ column }) => {
           return <ColumnSort column={column}>Amount</ColumnSort>;
@@ -83,7 +92,8 @@ export default function InvoiceDetailList({
           columns={columns}
           data={invoiceDetails}
           emptyMessage="No invoices found."
-          onRowClick={(row) => router.push(`/orders/${row.orderId}`)}
+          // Retail sales have no page of their own.
+          onRowClick={(row) => row.orderId && router.push(`/orders/${row.orderId}`)}
 
         />
       </motion.div>

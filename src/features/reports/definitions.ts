@@ -318,12 +318,12 @@ export const receivablesReport: ReportDefinition<AgingRow> = {
   slug: "receivables",
   title: "Money Owed (Aging)",
   description:
-    "What each customer owes, by how far past due. Open invoices age from their due date; delivered orders that are unpaid and not yet invoiced are due on delivery.",
+    "What each customer owes, by how far past due. Open invoices age from their due date; delivered orders that are unpaid and not yet invoiced are due on delivery, and retail sales charged to an account are due when sold.",
   columns: [
     { header: "Customer", value: (row) => row.customerName, href: customerHref },
     { header: "Phone", value: (row) => row.phone },
     { header: "Invoices", value: (row) => row.openInvoices, align: "right" },
-    { header: "Unbilled Orders", value: (row) => row.unbilledOrders, align: "right" },
+    { header: "Unbilled Orders & Sales", value: (row) => row.unbilledOrders, align: "right" },
     money("Current", (row) => row.current),
     money("1–30 Days", (row) => row.days1to30),
     money("31–60 Days", (row) => row.days31to60),

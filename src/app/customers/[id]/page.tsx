@@ -54,11 +54,11 @@ import { InvoiceFormModalButton } from "@/features/invoices/components/InvoiceFo
 import InvoiceList from "@/features/invoices/components/InvoiceList";
 import { OrderFormModal } from "@/features/orders/components/OrderFormModal";
 import { OrderFormModalButton } from "@/features/orders/components/OrderFormModalButton";
-import OrderList from "@/features/orders/components/OrderList";
 import EquipmentLogs from "@/features/products/components/EquipmentLogs";
-import RetailSaleList from "@/features/retail/components/RetailSaleList";
+import CustomerHistoryList from "@/features/customers/components/CustomerHistoryList";
+import { mergeHistory } from "@/features/customers/history";
 import { CustomerStatus, UserRole } from "@/lib/definitions";
-import { parsePageParams } from "@/lib/pagination";
+import { parsePageParams, toPagination } from "@/lib/pagination";
 import { formatCurrency } from "@/lib/utils";
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -114,11 +114,16 @@ export default async function CustomerPage({
       customerId: Number(id),
     },
   });
+  // Orders and retail sales share one history list, so each source gives its
+  // newest rows up to the end of this page and the page is cut from both.
+  // shortcut: reads page * limit rows from each, fine for one customer; use a
+  // SQL UNION if deep pages get slow.
+  const historyLimit = page * limit;
   const orders = await OrderService.getAll({
-    limit,
-    page,
-    sort,
-    order,
+    limit: historyLimit,
+    page: 1,
+    sort: "createdAt",
+    order: "DESC",
     query: {
       customerId: Number(id),
     },
@@ -133,10 +138,16 @@ export default async function CustomerPage({
     },
   });
   const retailSales = await RetailSaleService.getAll({
-    limit,
-    page,
+    limit: historyLimit,
+    page: 1,
     query: { customerId: Number(id) },
   });
+  const historyRows = mergeHistory(orders.rows, retailSales.rows, page, limit);
+  const historyPagination = toPagination(
+    orders.pagination.total + retailSales.pagination.total,
+    limit,
+    page,
+  );
   const barangays = CommonService.getBarangays();
 
   const activeRegularBalances =
@@ -425,18 +436,21 @@ export default async function CustomerPage({
           <TabsTrigger value="history">Order History</TabsTrigger>
           <TabsTrigger value="logs">Equipment Logs</TabsTrigger>
           <TabsTrigger value="invoices">Invoices</TabsTrigger>
-          <TabsTrigger value="retail">Retail Purchases</TabsTrigger>
         </TabsList>
         <TabsContent value="history">
           <Card>
             <CardHeader>
               <CardTitle>Order History</CardTitle>
               <CardDescription>
-                Every order placed by this customer
+                Every order and retail purchase by this customer
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <OrderList orders={orders} />
+              <CustomerHistoryList
+                rows={historyRows}
+                pagination={historyPagination}
+                canVoidRetail={checkPermission(user.role, "VOID_RETAIL_SALE")}
+              />
             </CardContent>
           </Card>
         </TabsContent>
@@ -461,23 +475,6 @@ export default async function CustomerPage({
             </CardHeader>
             <CardContent>
               <InvoiceList invoices={invoices} hideCustomer />
-            </CardContent>
-          </Card>
-        </TabsContent>
-        <TabsContent value="retail">
-          <Card>
-            <CardHeader>
-              <CardTitle>Retail Purchases</CardTitle>
-              <CardDescription>
-                Brand-new items this customer bought over the counter
-              </CardDescription>
-            </CardHeader>
-            <CardContent>
-              <RetailSaleList
-                sales={retailSales}
-                canVoid={checkPermission(user.role, "VOID_RETAIL_SALE")}
-                hideCustomer
-              />
             </CardContent>
           </Card>
         </TabsContent>

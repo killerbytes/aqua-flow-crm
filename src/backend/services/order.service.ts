@@ -93,11 +93,14 @@ export class OrderService {
         where.status = {
           [Op.ne]: OrderStatus.CANCELLED,
         };
+        // Retail lines have no order. A NULL in NOT IN would match nothing.
         const invoiced = await InvoiceDetail.findAll({
           attributes: ["orderId"],
-          where: { voidedAt: null },
+          where: { voidedAt: null, orderId: { [Op.ne]: null } },
         });
-        where.orderId = { [Op.notIn]: invoiced.map((d) => d.orderId) };
+        where.orderId = {
+          [Op.notIn]: invoiced.flatMap((d) => d.orderId ?? []),
+        };
       }
 
       if (status) {

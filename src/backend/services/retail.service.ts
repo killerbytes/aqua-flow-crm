@@ -2,14 +2,16 @@ import { toPlain } from "../models/plain";
 import {
   CustomerStatus,
   PAGINATION,
+  PaymentStatus,
   RETAIL_STOCK_ENTRY_LABELS,
   RetailStockEntryType,
 } from "@/lib/definitions";
 import { fromCents, toCents } from "@/lib/money";
 import { toPagination } from "@/lib/pagination";
-import { Attributes, col, fn, Op, WhereOptions } from "sequelize";
+import { Attributes, col, fn, Op, Transaction, WhereOptions } from "sequelize";
 import {
   Customer,
+  InvoiceDetail,
   RetailProduct,
   RetailSale,
   RetailSaleItem,
@@ -23,7 +25,7 @@ import {
   RetailStockAdjustmentSchema,
   VoidRetailSaleSchema,
 } from "../schemas/zodSchemas";
-import { CustomerService } from "./customer.service";
+import { CustomerService, WALK_IN_CUSTOMER_NAME } from "./customer.service";
 import { handleServiceError } from "./errorHandler";
 import type { DateRange } from "./finance-report.service";
 
@@ -393,11 +395,50 @@ export class RetailSaleService {
   }
 
   /**
-   * Records a sale paid in full now. Lines are priced from each product's base
-   * price in the database; the discount, a peso amount off the bill, is the
-   * one amount staff set and can't be more than the subtotal. The units sold
-   * leave stock in the same transaction, and a sale is refused when there
-   * aren't enough. Without a customer it goes on the walk-in account.
+   * Account sales that are unpaid and on no active invoice, oldest first:
+   * what can still be put on an invoice.
+   */
+  static async getUnbilled(customerId?: number) {
+    // A NULL in NOT IN would match nothing, so order lines are left out.
+    const invoiced = await InvoiceDetail.findAll({
+      attributes: ["retailSaleId"],
+      where: { voidedAt: null, retailSaleId: { [Op.ne]: null } },
+    });
+    const sales = await RetailSale.findAll({
+      where: {
+        paymentStatus: PaymentStatus.UNPAID,
+        voidedAt: null,
+        saleId: { [Op.notIn]: invoiced.flatMap((d) => d.retailSaleId ?? []) },
+        ...(customerId ? { customerId } : {}),
+      },
+      include: SALE_INCLUDES,
+      order: [
+        ["soldAt", "ASC"],
+        ["saleId", "ASC"],
+      ],
+    });
+    return sales.map((s) => toPlain(s));
+  }
+
+  /** The invoice a sale is on, if any. Voided invoices don't count. */
+  static async getActiveInvoiceId(id: number | string, transaction?: Transaction) {
+    const detail = await InvoiceDetail.findOne({
+      attributes: ["invoiceId"],
+      where: { retailSaleId: Number(id), voidedAt: null },
+      transaction,
+    });
+    return detail?.invoiceId ?? null;
+  }
+
+  /**
+   * Records a sale. Most are paid in full now; one charged to a customer's
+   * account is recorded unpaid, with no payment method, to be put on an
+   * invoice. The walk-in account can't be charged. Lines are priced from each
+   * product's base price in the database; the discount, a peso amount off the
+   * bill, is the one amount staff set and can't be more than the subtotal. The
+   * units sold leave stock in the same transaction either way, and a sale is
+   * refused when there aren't enough. Without a customer it goes on the
+   * walk-in account.
    */
   static async create(input: unknown, soldBy: number) {
     const data = RetailSaleSchema.parse(input);
@@ -413,6 +454,11 @@ export class RetailSaleService {
       if (customer.status === CustomerStatus.INACTIVE) {
         throw new Error(
           "Can't sell to an inactive customer. Set them active first.",
+        );
+      }
+      if (data.chargeToAccount && customer.name === WALK_IN_CUSTOMER_NAME) {
+        throw new Error(
+          "Only a customer on record can be charged. Pick the customer first.",
         );
       }
 
@@ -450,7 +496,10 @@ export class RetailSaleService {
           subtotal: fromCents(subtotalCents),
           discount: fromCents(discountCents),
           totalAmount: fromCents(subtotalCents - discountCents),
-          paymentMethod: data.paymentMethod,
+          paymentStatus: data.chargeToAccount
+            ? PaymentStatus.UNPAID
+            : PaymentStatus.PAID,
+          paymentMethod: data.chargeToAccount ? null : data.paymentMethod!,
           paymentNotes: data.paymentNotes?.trim() || null,
           soldAt: new Date(),
           soldBy,
@@ -485,8 +534,9 @@ export class RetailSaleService {
 
   /**
    * Voids a sale entered by mistake or refunded. It stays on record with who
-   * voided it, when, and why, and its units go back into stock. Its payment is
-   * on the sale itself, so it no longer counts as money taken in either.
+   * voided it, when, and why, and its units go back into stock. A counter
+   * payment is on the sale itself, so it no longer counts as money taken in
+   * either. A sale on an active invoice is refused: void the invoice first.
    */
   static async voidSale(id: number | string, input: unknown, userId: number) {
     const { reason } = VoidRetailSaleSchema.parse(input);
@@ -499,6 +549,15 @@ export class RetailSaleService {
       });
       if (!sale) throw new Error(`Retail sale #${id} not found`);
       if (sale.voidedAt) throw new Error("This sale has already been voided");
+      const invoiceId = await RetailSaleService.getActiveInvoiceId(
+        sale.saleId,
+        t,
+      );
+      if (invoiceId) {
+        throw new Error(
+          `This sale is on invoice #${invoiceId}. Void the invoice first.`,
+        );
+      }
 
       await sale.update(
         { voidedAt: new Date(), voidedBy: userId, voidReason: reason },

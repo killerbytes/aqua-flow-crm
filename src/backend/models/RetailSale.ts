@@ -1,4 +1,4 @@
-import { PaymentMethod } from "@/lib/definitions";
+import { PaymentMethod, PaymentStatus } from "@/lib/definitions";
 import {
   CreationOptional,
   DataTypes,
@@ -15,10 +15,11 @@ import type { RetailSaleItem } from "./RetailSaleItem";
 import type { User } from "./User";
 
 /**
- * An over-the-counter sale of retail products, paid in full when recorded, so
- * its payment lives on this row. Voiding it keeps the row as a record and
- * returns its units to stock, so every sum of retail sales filters on
- * `voidedAt: null`.
+ * An over-the-counter sale of retail products. Most are paid in full when
+ * recorded, so their payment lives on this row. One charged to a customer's
+ * account is recorded unpaid, with no payment method, and is paid through an
+ * invoice, which sets both. Voiding it keeps the row as a record and returns
+ * its units to stock, so every sum of retail sales filters on `voidedAt: null`.
  */
 export class RetailSale extends Model<
   InferAttributes<RetailSale>,
@@ -30,9 +31,11 @@ export class RetailSale extends Model<
   declare subtotal: number;
   /** A peso amount off the bill, set by staff. At most the subtotal. */
   declare discount: CreationOptional<number>;
-  /** What was paid: the subtotal less the discount. */
+  /** What is owed or was paid: the subtotal less the discount. */
   declare totalAmount: number;
-  declare paymentMethod: PaymentMethod;
+  declare paymentStatus: CreationOptional<PaymentStatus>;
+  /** Null while an account sale is unpaid. */
+  declare paymentMethod: PaymentMethod | null;
   declare paymentNotes: string | null;
   declare soldAt: Date;
   declare soldBy: number;
@@ -71,9 +74,15 @@ RetailSale.init(
       allowNull: false,
       field: "total_amount",
     }),
-    paymentMethod: {
+    paymentStatus: {
       type: DataTypes.STRING,
       allowNull: false,
+      defaultValue: PaymentStatus.PAID,
+      field: "payment_status",
+    },
+    paymentMethod: {
+      type: DataTypes.STRING,
+      allowNull: true,
       field: "payment_method",
     },
     paymentNotes: {

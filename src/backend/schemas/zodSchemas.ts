@@ -175,7 +175,12 @@ export const InvoiceSchema = z.object({
   dueDate: z.union([z.date(), z.string()]).optional(),
   paymentDate: z.union([z.date(), z.string()]).optional(),
   status: z.nativeEnum(InvoiceStatus),
-  items: z.array(z.number()).min(1, "At least one order is required"),
+  /** Order ids. */
+  items: z.array(z.number()),
+  retailSaleIds: z.array(z.number()).optional(),
+}).refine((invoice) => invoice.items.length + (invoice.retailSaleIds?.length ?? 0) > 0, {
+  message: "At least one order or retail sale is required",
+  path: ["items"],
 });
 
 export const VoidInvoiceSchema = z.object({
@@ -225,8 +230,13 @@ export const RetailSaleSchema = z.object({
     .number("Discount must be a number")
     .min(0, "Discount can't be negative")
     .optional(),
-  paymentMethod: z.nativeEnum(PaymentMethod),
+  /** Record it unpaid on the customer's account, to be invoiced later. */
+  chargeToAccount: z.boolean().optional(),
+  paymentMethod: z.nativeEnum(PaymentMethod).optional(),
   paymentNotes: z.string().optional(),
+}).refine((sale) => sale.chargeToAccount || sale.paymentMethod, {
+  message: "Payment method is required",
+  path: ["paymentMethod"],
 });
 
 export const RetailStockAdjustmentSchema = z

@@ -109,6 +109,10 @@ Invoice.hasMany(InvoiceDetail, {
 });
 InvoiceDetail.belongsTo(Invoice, { foreignKey: "invoiceId", as: "invoice" });
 InvoiceDetail.belongsTo(Order, { foreignKey: "orderId", as: "order" });
+InvoiceDetail.belongsTo(RetailSale, {
+  foreignKey: "retailSaleId",
+  as: "retailSale",
+});
 
 Invoice.hasMany(InvoicePayment, {
   foreignKey: "invoiceId",
