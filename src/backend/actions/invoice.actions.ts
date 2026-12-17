@@ -19,6 +19,7 @@ export const createInvoiceAction = createProtectedAction({
   handler: async (ctx, input: InvoiceFormData) => {
     const result = await InvoiceService.create(input, ctx.user.userId);
     revalidatePath("/orders");
+    revalidatePath("/retail");
     return result;
   },
 });
@@ -30,6 +31,7 @@ export const voidInvoiceAction = createProtectedAction({
   handler: async (ctx, id: number | string, input: VoidInvoiceFormData) => {
     const result = await InvoiceService.voidInvoice(id, input, ctx.user.userId);
     revalidatePath("/orders");
+    revalidatePath("/retail");
     revalidatePath("/invoices");
     revalidatePath(`/invoices/${id}`);
     return result;
@@ -51,6 +53,7 @@ export const reversePaymentAction = createProtectedAction({
       ctx.user.userId,
     );
     revalidatePath("/orders");
+    revalidatePath("/retail");
     revalidatePath("/invoices");
     revalidatePath(`/invoices/${result.invoiceId}`);
     return result;
@@ -62,6 +65,7 @@ export const makeInvoicePaymentAction = createProtectedAction({
   handler: async (ctx, input: InvoicePaymentFormData) => {
     const result = await InvoiceService.payInvoice(input, ctx.user.userId);
     revalidatePath("/orders");
+    revalidatePath("/retail");
     revalidatePath("/invoices");
     if (input.invoiceId) {
       revalidatePath(`/invoices/${input.invoiceId}`);

@@ -10,7 +10,12 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { PAYMENT_METHOD_LABELS, PaymentMethod } from "@/lib/definitions";
+import {
+  PAYMENT_METHOD_LABELS,
+  PaymentMethod,
+  PaymentStatus,
+} from "@/lib/definitions";
+import type { RetailSale } from "@/types/models";
 import { formatPeso } from "@/lib/money";
 import { formatDateTime } from "@/lib/utils";
 import Link from "next/link";
@@ -18,6 +23,19 @@ import { VoidRetailSaleButton } from "./VoidRetailSaleButton";
 
 const methodLabel = (method: string) =>
   PAYMENT_METHOD_LABELS[method as PaymentMethod] ?? method;
+
+/** A sale charged to an account: unpaid, or paid through its invoice. */
+export function RetailAccountBadge({
+  sale,
+}: {
+  sale: Pick<RetailSale, "paymentStatus">;
+}) {
+  return sale.paymentStatus === PaymentStatus.PAID ? (
+    <Badge variant="secondary">Paid by invoice</Badge>
+  ) : (
+    <Badge variant="destructive">Unpaid (on account)</Badge>
+  );
+}
 
 /**
  * Retail sales, newest first. Voided ones stay in the list, marked, with who
@@ -108,7 +126,11 @@ export default function RetailSaleList({
                       {formatPeso(sale.totalAmount)}
                     </TableCell>
                     <TableCell className="whitespace-normal">
-                      {methodLabel(sale.paymentMethod)}
+                      {sale.paymentMethod ? (
+                        methodLabel(sale.paymentMethod)
+                      ) : (
+                        <RetailAccountBadge sale={sale} />
+                      )}
                       {sale.paymentNotes && (
                         <span className="block text-xs text-muted-foreground">
                           {sale.paymentNotes}

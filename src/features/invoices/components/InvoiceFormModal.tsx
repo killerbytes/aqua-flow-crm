@@ -1,8 +1,12 @@
 "use client";
 
 import { errorMessage } from "@/lib/errors";
-import { createInvoiceAction, getOrdersAction } from "@/backend/actions";
-import type { Order } from "@/types/models";
+import {
+  createInvoiceAction,
+  getOrdersAction,
+  getUnbilledRetailSalesAction,
+} from "@/backend/actions";
+import type { Order, RetailSale } from "@/types/models";
 import { InvoiceFormData, InvoiceSchema } from "@/backend/schemas/zodSchemas";
 import ColumnSort from "@/components/ColumnSort";
 import DataTable from "@/components/DataTable";
@@ -32,6 +36,7 @@ import {
   PaymentStatus,
 } from "@/lib/definitions";
 import { formatCurrency, formatDate, formatDateTime } from "@/lib/utils";
+import { fromCents, toCents } from "@/lib/money";
 import { useUIStore } from "@/store/uiStore";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createColumnHelper, RowSelectionState } from "@tanstack/react-table";
@@ -49,6 +54,10 @@ function InvoiceFormModalContent({ onClose }: InvoiceFormModalProps) {
   const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
   const [isPending, startTransition] = useTransition();
   const [orders, setOrders] = React.useState<Order[]>([]);
+  const [saleSelection, setSaleSelection] = React.useState<RowSelectionState>(
+    {},
+  );
+  const [sales, setSales] = React.useState<RetailSale[]>([]);
   const router = useRouter();
   const { editingCustomer, isInvoiceFormModalOpen } = useUIStore();
 
@@ -65,6 +74,10 @@ function InvoiceFormModalContent({ onClose }: InvoiceFormModalProps) {
       if (res && res.success) {
         setOrders(res.data.rows);
       }
+      const salesRes = await getUnbilledRetailSalesAction(
+        Number(editingCustomer?.customerId),
+      );
+      if (salesRes.success) setSales(salesRes.data);
     });
   };
 
@@ -82,6 +95,7 @@ function InvoiceFormModalContent({ onClose }: InvoiceFormModalProps) {
       dueDate: new Date(new Date().getTime() + 7),
       status: InvoiceStatus.UNPAID,
       items: [],
+      retailSaleIds: [],
     },
   });
 
@@ -90,19 +104,29 @@ function InvoiceFormModalContent({ onClose }: InvoiceFormModalProps) {
       .filter((id) => rowSelection[id])
       .map(Number);
 
-    form.setValue("items", selectedOrderIds, {
-      shouldValidate: selectedOrderIds.length > 0 || form.formState.isSubmitted,
-    });
-  }, [rowSelection, form.setValue, form.formState.isSubmitted]);
+    const selectedSaleIds = Object.keys(saleSelection)
+      .filter((id) => saleSelection[id])
+      .map(Number);
 
+    form.setValue("retailSaleIds", selectedSaleIds);
+    form.setValue("items", selectedOrderIds, {
+      shouldValidate:
+        selectedOrderIds.length + selectedSaleIds.length > 0 ||
+        form.formState.isSubmitted,
+    });
+  }, [rowSelection, saleSelection, form.setValue, form.formState.isSubmitted]);
+
+  // A preview only: the server totals the invoice from its own records.
   const totalAmount = React.useMemo(() => {
-    return orders.reduce((acc, order) => {
-      if (rowSelection[order.orderId]) {
-        acc += order.totalAmount;
-      }
-      return acc;
-    }, 0);
-  }, [orders, rowSelection]);
+    const cents =
+      orders
+        .filter((order) => rowSelection[order.orderId])
+        .reduce((sum, order) => sum + toCents(order.totalAmount), 0) +
+      sales
+        .filter((sale) => saleSelection[sale.saleId])
+        .reduce((sum, sale) => sum + toCents(sale.totalAmount), 0);
+    return fromCents(cents);
+  }, [orders, rowSelection, sales, saleSelection]);
 
   const {
     handleSubmit,
@@ -133,6 +157,55 @@ function InvoiceFormModalContent({ onClose }: InvoiceFormModalProps) {
     });
   };
   const columnHelper = createColumnHelper<Order>();
+  const saleColumnHelper = createColumnHelper<RetailSale>();
+
+  const saleColumns = React.useMemo(
+    () => [
+      saleColumnHelper.display({
+        id: "actions",
+        header: ({ table }) => (
+          <Checkbox
+            checked={table.getIsAllRowsSelected() || table.getIsSomeRowsSelected()}
+            onCheckedChange={(value) => table.toggleAllRowsSelected(!!value)}
+            aria-label="Select all retail sales"
+          />
+        ),
+        cell: ({ row }) => (
+          <Checkbox
+            checked={row.getIsSelected()}
+            onCheckedChange={row.getToggleSelectedHandler()}
+            aria-label={`Select retail sale ${row.original.saleId}`}
+          />
+        ),
+      }),
+      saleColumnHelper.accessor("saleId", {
+        header: "Sale ID",
+        cell: (info) => <MonoText>#{info.getValue()}</MonoText>,
+      }),
+      saleColumnHelper.accessor("soldAt", {
+        header: "Date Sold",
+        cell: (info) => <MonoText>{formatDateTime(info.getValue())}</MonoText>,
+      }),
+      saleColumnHelper.display({
+        id: "items",
+        header: "Items",
+        cell: ({ row }) =>
+          (row.original.items ?? [])
+            .map((item) => `${item.product?.name ?? "Unknown product"} × ${item.quantity}`)
+            .join(", "),
+      }),
+      saleColumnHelper.accessor("totalAmount", {
+        header: "Total Amount",
+        meta: { align: "right" },
+        cell: (info) => (
+          <span className="font-mono font-semibold text-primary flex justify-end">
+            {formatCurrency(info.getValue())}
+          </span>
+        ),
+      }),
+    ],
+    [],
+  );
 
   const columns = React.useMemo(
     () =>
@@ -292,6 +365,19 @@ function InvoiceFormModalContent({ onClose }: InvoiceFormModalProps) {
             />
             <FieldError>{errors.items?.message}</FieldError>
           </Field>
+          {sales.length > 0 && (
+            <Field>
+              <FieldLabel>Retail sales on account</FieldLabel>
+              <DataTable
+                columns={saleColumns}
+                data={sales}
+                emptyMessage="No unpaid retail sales."
+                rowSelection={saleSelection}
+                onRowSelectionChange={setSaleSelection}
+                getRowId={(row) => String(row.saleId)}
+              />
+            </Field>
+          )}
           <div className="flex flex-row justify-end gap-2 pr-4">
             <p>Total:</p>
             <p className="font-bold text-primary">

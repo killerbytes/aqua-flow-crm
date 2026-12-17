@@ -290,6 +290,11 @@ const ACTIONS: Record<string, Case> = {
     run: () => retailActions.voidRetailSaleAction(1, reason),
     reaches: RetailSaleService.voidSale,
   },
+  getUnbilledRetailSalesAction: {
+    roles: OFFICE,
+    run: () => retailActions.getUnbilledRetailSalesAction(1),
+    reaches: RetailSaleService.getUnbilled,
+  },
 };
 
 /** loginAction is how a session starts, so it has no permission to check. */

@@ -26,6 +26,7 @@ import {
 } from "../models";
 import { WALK_IN_CUSTOMER_NAME } from "./customer.service";
 import { EquipmentService } from "./equipment.service";
+import { RetailSaleService } from "./retail.service";
 
 export { BUSINESS_TIMEZONE };
 export const CHURN_DAYS = 7;
@@ -256,13 +257,15 @@ export class DashboardService {
   }
 
   /**
-   * Money customers owe: delivered orders not yet paid or invoiced, plus what's
+   * Money customers owe: delivered orders and account retail sales not yet
+   * paid or invoiced, plus what's
    * left on open invoices. Overdue is the part of the latter past its due date.
    */
   static async getReceivables(now: Date) {
+    // Retail lines have no order. A NULL in NOT IN would match nothing.
     const invoiced = await InvoiceDetail.findAll({
       attributes: ["orderId"],
-      where: { voidedAt: null },
+      where: { voidedAt: null, orderId: { [Op.ne]: null } },
     });
 
     const unbilledOrders = await Order.findAll({
@@ -270,7 +273,9 @@ export class DashboardService {
       where: {
         status: OrderStatus.DELIVERED,
         paymentStatus: PaymentStatus.UNPAID,
-        orderId: { [Op.notIn]: invoiced.map((detail) => detail.orderId) },
+        orderId: {
+          [Op.notIn]: invoiced.flatMap((detail) => detail.orderId ?? []),
+        },
       },
     });
 
@@ -308,12 +313,18 @@ export class DashboardService {
     const totalCents = (rows: { balanceCents: number }[]) =>
       rows.reduce((sum, row) => sum + row.balanceCents, 0);
 
-    const unbilled = sumCents(unbilledOrders.map((order) => order.totalAmount));
+    const unbilledSales = await RetailSaleService.getUnbilled();
+    const unbilled = sumCents(
+      [...unbilledOrders, ...unbilledSales].map((line) => line.totalAmount),
+    );
     const invoicedBalance = fromCents(totalCents(balances));
 
     return {
       total: fromCents(toCents(unbilled) + toCents(invoicedBalance)),
-      unbilled: { amount: unbilled, count: unbilledOrders.length },
+      unbilled: {
+        amount: unbilled,
+        count: unbilledOrders.length + unbilledSales.length,
+      },
       openInvoices: { amount: invoicedBalance, count: openInvoices.length },
       overdueInvoices: {
         amount: fromCents(totalCents(overdue)),
