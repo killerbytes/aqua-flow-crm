@@ -19,6 +19,13 @@ export const startOfBusinessDay = (date: Date, days = 0) =>
     BUSINESS_TIMEZONE,
   );
 
+/** Midnight that starts the Monday of the Philippine week containing `date`. */
+export const startOfBusinessWeek = (date: Date) =>
+  startOfBusinessDay(
+    date,
+    1 - Number(formatInTimeZone(date, BUSINESS_TIMEZONE, "i")),
+  );
+
 /** The last millisecond of the Philippine day containing `date`. */
 export const endOfBusinessDay = (date: Date) =>
   fromZonedTime(

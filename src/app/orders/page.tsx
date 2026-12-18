@@ -20,7 +20,7 @@ import {
   PaymentStatus,
   UserRole,
 } from "@/lib/definitions";
-import { endOfBusinessDay, startOfBusinessDay } from "@/lib/business-time";
+import { endOfBusinessDay, startOfBusinessWeek } from "@/lib/business-time";
 import { parsePageParams } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import {
@@ -44,7 +44,7 @@ interface OrdersPageProps {
     limit?: string;
     startDate?: string;
     endDate?: string;
-    /** `all` turns off the default of showing today. */
+    /** `all` turns off the default of showing this week. */
     range?: string;
     status?: string;
     customerId?: number;
@@ -76,14 +76,14 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   const params = await searchParams;
 
   const { page, limit } = parsePageParams(params);
-  // With no dates in the URL the list shows today, unless `range=all` asks
-  // for every date.
+  // With no dates in the URL the list shows this week (Monday through today),
+  // unless `range=all` asks for every date.
   const allTime = params?.range === "all";
   const hasDateParams = Boolean(params?.startDate || params?.endDate);
   const now = new Date();
   const startDate =
     params?.startDate ||
-    (allTime || hasDateParams ? "" : String(startOfBusinessDay(now).getTime()));
+    (allTime || hasDateParams ? "" : String(startOfBusinessWeek(now).getTime()));
   const endDate =
     params?.endDate ||
     (allTime || hasDateParams ? "" : String(endOfBusinessDay(now).getTime()));
