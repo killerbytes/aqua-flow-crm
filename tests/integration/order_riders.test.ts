@@ -115,6 +115,58 @@ describe("Integration - Order Riders", () => {
       expect((await Order.findByPk(order.orderId))?.status).toBe(OrderStatus.PENDING);
     });
 
+    it("should refuse delivering with an assigned rider who has since been deactivated", async () => {
+      const rider = await newRider("Ivo Left");
+      const order = await pendingOrder();
+      await OrderService.updateStatus(
+        order.orderId,
+        OrderStatus.OUT_FOR_DELIVERY,
+        USER,
+        rider.riderId,
+      );
+      await RiderService.update(rider.riderId, { isActive: false });
+
+      await expect(
+        OrderService.updateStatus(order.orderId, OrderStatus.DELIVERED, USER),
+      ).rejects.toThrow("Pick an active rider");
+      expect((await Order.findByPk(order.orderId))?.status).toBe(
+        OrderStatus.OUT_FOR_DELIVERY,
+      );
+    });
+
+    it("should change the rider of an order that is out for delivery", async () => {
+      const first = await newRider("Jo First");
+      const second = await newRider("Kai Second");
+      const order = await pendingOrder();
+      await OrderService.updateStatus(
+        order.orderId,
+        OrderStatus.OUT_FOR_DELIVERY,
+        USER,
+        first.riderId,
+      );
+
+      await OrderService.updateStatus(
+        order.orderId,
+        OrderStatus.OUT_FOR_DELIVERY,
+        USER,
+        second.riderId,
+      );
+      const changed = await Order.findByPk(order.orderId);
+      expect(changed?.riderId).toBe(second.riderId);
+      expect(changed?.status).toBe(OrderStatus.OUT_FOR_DELIVERY);
+
+      await RiderService.update(first.riderId, { isActive: false });
+      await expect(
+        OrderService.updateStatus(
+          order.orderId,
+          OrderStatus.OUT_FOR_DELIVERY,
+          USER,
+          first.riderId,
+        ),
+      ).rejects.toThrow("Pick an active rider");
+      expect(await riderOf(order.orderId)).toBe(second.riderId);
+    });
+
     it("should let an order be delivered straight from pending with no rider", async () => {
       const order = await pendingOrder();
       await OrderService.updateStatus(order.orderId, OrderStatus.DELIVERED, USER);

@@ -378,7 +378,7 @@ export class RetailSaleService {
         distinct: true,
       }),
       RetailSale.findAll({
-        attributes: ["totalAmount", "discount"],
+        attributes: ["totalAmount", "discount", "paymentStatus"],
         where: { ...where, voidedAt: null },
       }),
     ]);
@@ -390,15 +390,19 @@ export class RetailSaleService {
         sales: standing.length,
         total: fromCents(sumCents(standing.map((s) => s.totalAmount))),
         discounts: fromCents(sumCents(standing.map((s) => s.discount))),
+        /** Account sales still owed, invoiced or not. */
+        unpaid: standing.filter((s) => s.paymentStatus === PaymentStatus.UNPAID)
+          .length,
       },
     };
   }
 
   /**
    * Account sales that are unpaid and on no active invoice, oldest first:
-   * what can still be put on an invoice.
+   * what can still be put on an invoice. `brief` leaves out the items and staff,
+   * keeping the customer's name and phone, for totals across all customers.
    */
-  static async getUnbilled(customerId?: number) {
+  static async getUnbilled(customerId?: number, { brief = false } = {}) {
     // A NULL in NOT IN would match nothing, so order lines are left out.
     const invoiced = await InvoiceDetail.findAll({
       attributes: ["retailSaleId"],
@@ -411,7 +415,16 @@ export class RetailSaleService {
         saleId: { [Op.notIn]: invoiced.flatMap((d) => d.retailSaleId ?? []) },
         ...(customerId ? { customerId } : {}),
       },
-      include: SALE_INCLUDES,
+      include: brief
+        ? [
+            {
+              model: Customer,
+              as: "customer",
+              attributes: ["name", "phone"],
+              paranoid: false,
+            },
+          ]
+        : SALE_INCLUDES,
       order: [
         ["soldAt", "ASC"],
         ["saleId", "ASC"],

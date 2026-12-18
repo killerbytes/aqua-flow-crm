@@ -31,6 +31,7 @@ import { useUIStore } from "@/store/uiStore";
 import {
   Ban,
   Banknote,
+  Bike,
   Check,
   MoreHorizontal,
   Pencil,
@@ -38,7 +39,7 @@ import {
   Truck,
 } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
 import { VoidOrderDialog } from "./VoidOrderDialog";
 
 interface OrderActionsProps {
@@ -53,8 +54,8 @@ interface OrderActionsProps {
   isInvoiced?: boolean;
   /**
    * "list" shows only the delivery steps (Out For Delivery, Mark as
-   * Delivered). Payment, Edit, and the More menu (Back to Pending, Void Order)
-   * stay on the details page.
+   * Delivered). Payment, Edit, and the More menu (Change Rider, Back to
+   * Pending, Void Order) stay on the details page.
    */
   variant?: "list" | "detail";
 }
@@ -79,6 +80,7 @@ export default function OrderActions({
   const role = useSessionUser()?.role;
   const [isVoidOpen, setVoidOpen] = useState(false);
   const [isReturnOpen, setReturnOpen] = useState(false);
+  const [isChangeRiderOpen, setChangeRiderOpen] = useState(false);
   const isPendingUnpaid =
     order.status === OrderStatus.PENDING &&
     order.paymentStatus === PaymentStatus.UNPAID;
@@ -97,13 +99,20 @@ export default function OrderActions({
   // The rider picker in the delivery dialogs. Riders load when one opens, and
   // it starts on the rider already assigned, if they are still active.
   const [riders, setRiders] = useState<Rider[] | null>(null);
+  const [ridersFailed, setRidersFailed] = useState(false);
   const [riderId, setRiderId] = useState<number | null>(null);
+  // Each open or close starts a new request, so a late reply is ignored.
+  const ridersRequest = useRef(0);
   const loadRiders = (open: boolean) => {
+    const request = ++ridersRequest.current;
     if (!open) return;
     setRiders(null);
+    setRidersFailed(false);
     setRiderId(null);
     getActiveRidersAction().then((res) => {
+      if (request !== ridersRequest.current) return;
       const active = res.success ? res.data : [];
+      setRidersFailed(!res.success);
       setRiders(active);
       if (active.some((r) => r.riderId === order.riderId)) {
         setRiderId(order.riderId);
@@ -135,10 +144,16 @@ export default function OrderActions({
           ))}
         </SelectContent>
       </Select>
-      {riders?.length === 0 && (
+      {ridersFailed ? (
         <FieldDescription>
-          No active riders. Add one on the Riders page.
+          Couldn&apos;t load the riders. Close this and try again.
         </FieldDescription>
+      ) : (
+        riders?.length === 0 && (
+          <FieldDescription>
+            No active riders. Add one on the Riders page.
+          </FieldDescription>
+        )
       )}
     </Field>
   );
@@ -169,7 +184,10 @@ export default function OrderActions({
     }
     toast.add({
       type: "success",
-      title: `Order #${order.orderId} status updated to ${status}`,
+      title:
+        status === order.status
+          ? `Order #${order.orderId} rider changed`
+          : `Order #${order.orderId} status updated to ${status}`,
     });
     router.refresh();
   };
@@ -258,6 +276,16 @@ export default function OrderActions({
               />
               <DropdownMenuContent align="end" className="w-auto min-w-44">
                 {canReturnToPending && (
+                  <DropdownMenuItem
+                    onClick={() => {
+                      setChangeRiderOpen(true);
+                      loadRiders(true);
+                    }}
+                  >
+                    <Bike /> Change Rider
+                  </DropdownMenuItem>
+                )}
+                {canReturnToPending && (
                   <DropdownMenuItem onClick={() => setReturnOpen(true)}>
                     <RotateCcw /> Back to Pending
                   </DropdownMenuItem>
@@ -277,6 +305,20 @@ export default function OrderActions({
         </div>
 
         {/* Outside the menu, so they stay open after it closes. */}
+        <ConfirmDialog
+          open={isChangeRiderOpen}
+          onOpenChange={(open) => {
+            setChangeRiderOpen(open);
+            loadRiders(open);
+          }}
+          isLoading={isPending}
+          onConfirm={() => handleClick(OrderStatus.OUT_FOR_DELIVERY, riderId)}
+          title="Change the rider?"
+          description="Hand this order to another rider. It stays out for delivery."
+          body={riderPicker(true)}
+          disabled={riderId === null || riderId === order.riderId}
+          actionButtonText="Change Rider"
+        />
         <ConfirmDialog
           open={isReturnOpen}
           onOpenChange={setReturnOpen}

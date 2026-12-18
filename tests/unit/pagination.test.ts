@@ -36,6 +36,12 @@ describe("Unit - Pagination", () => {
     );
   });
 
+  it("should cap the page size at the largest size the lists offer", () => {
+    expect(parsePageParams({ limit: "100" }).limit).toBe(100);
+    expect(parsePageParams({ limit: "101" }).limit).toBe(100);
+    expect(parsePageParams({ limit: "1000000" }).limit).toBe(100);
+  });
+
   describe("toPagination", () => {
     it("should count a partly filled last page", () => {
       expect(toPagination(51, 25, 2)).toEqual({

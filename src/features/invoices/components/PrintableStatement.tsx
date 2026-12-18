@@ -1,6 +1,7 @@
 "use client";
 
 import type { Invoice, InvoicePayment } from "@/types/models";
+import { lineLabel } from "./InvoiceDetailList";
 import { ColorBadge } from "@/components/presentation";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -159,9 +160,7 @@ export default function PrintableStatement({
                 invoice.invoiceDetails?.map((detail) => (
                   <tr key={detail.id} className="text-slate-800">
                     <td className="py-2.5 font-mono">
-                      {detail.orderId
-                        ? `#${detail.orderId}`
-                        : `Retail #${detail.retailSaleId}`}
+                      {lineLabel(detail)}
                     </td>
                     <td className="py-2.5 font-medium">
                       {formatDate(

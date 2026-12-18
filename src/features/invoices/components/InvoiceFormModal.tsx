@@ -40,6 +40,7 @@ import { fromCents, toCents } from "@/lib/money";
 import { useUIStore } from "@/store/uiStore";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { createColumnHelper, RowSelectionState } from "@tanstack/react-table";
+import { addDays } from "date-fns";
 import { motion } from "framer-motion";
 import { ChevronDownIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -63,21 +64,28 @@ function InvoiceFormModalContent({ onClose }: InvoiceFormModalProps) {
 
   const getData = async () => {
     startTransition(async () => {
-      const res = await getOrdersAction({
-        query: {
-          isInvoice: true,
-          paymentStatus: PaymentStatus.UNPAID,
-          customerId: Number(editingCustomer?.customerId),
-        },
-      });
+      const customerId = Number(editingCustomer?.customerId);
+      const [res, salesRes] = await Promise.all([
+        getOrdersAction({
+          query: {
+            isInvoice: true,
+            paymentStatus: PaymentStatus.UNPAID,
+            customerId,
+          },
+        }),
+        getUnbilledRetailSalesAction(customerId),
+      ]);
 
-      if (res && res.success) {
-        setOrders(res.data.rows);
-      }
-      const salesRes = await getUnbilledRetailSalesAction(
-        Number(editingCustomer?.customerId),
-      );
+      if (res.success) setOrders(res.data.rows);
       if (salesRes.success) setSales(salesRes.data);
+      if (!res.success || !salesRes.success) {
+        toast.add({
+          type: "error",
+          title: `Couldn't load what can be invoiced: ${
+            (!res.success && res.error) || (!salesRes.success && salesRes.error)
+          }`,
+        });
+      }
     });
   };
 
@@ -92,7 +100,7 @@ function InvoiceFormModalContent({ onClose }: InvoiceFormModalProps) {
     defaultValues: {
       customerId: Number(editingCustomer?.customerId),
       dateIssued: new Date(),
-      dueDate: new Date(new Date().getTime() + 7),
+      dueDate: addDays(new Date(), 7),
       status: InvoiceStatus.UNPAID,
       items: [],
       retailSaleIds: [],

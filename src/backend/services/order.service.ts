@@ -460,8 +460,10 @@ export class OrderService {
   /**
    * Moves an order along its delivery steps. `riderId` is optional when it goes
    * out for delivery, and required when it is delivered from out for delivery,
-   * where it falls back to the rider already assigned. Back to pending clears
-   * the rider. Orders delivered straight from pending may have none.
+   * where it falls back to the rider already assigned, who must still be
+   * active. Sending the same out-for-delivery status with a new `riderId`
+   * changes the rider. Back to pending clears the rider. Orders delivered
+   * straight from pending may have none.
    */
   static async updateStatus(
     id: number | string,
@@ -488,6 +490,16 @@ export class OrderService {
       const currentStatus = order.status;
 
       if (currentStatus === targetStatus) {
+        // The same status changes nothing, except that an order out for
+        // delivery can be handed to another rider.
+        if (
+          targetStatus === OrderStatus.OUT_FOR_DELIVERY &&
+          riderId != null &&
+          riderId !== order.riderId
+        ) {
+          const rider = await RiderService.requireActive(riderId, t);
+          await order.update({ riderId: rider.riderId }, { transaction: t });
+        }
         return toPlain(order);
       }
 
@@ -540,6 +552,9 @@ export class OrderService {
         nextRiderId = null;
       } else if (riderId != null) {
         nextRiderId = (await RiderService.requireActive(riderId, t)).riderId;
+      } else if (targetStatus === OrderStatus.DELIVERED && nextRiderId !== null) {
+        // The rider assigned at dispatch may have been deactivated since.
+        await RiderService.requireActive(nextRiderId, t);
       }
       if (
         targetStatus === OrderStatus.DELIVERED &&
