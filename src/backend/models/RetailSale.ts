@@ -18,7 +18,8 @@ import type { User } from "./User";
  * An over-the-counter sale of retail products. Most are paid in full when
  * recorded, so their payment lives on this row. One charged to a customer's
  * account is recorded unpaid, with no payment method, and is paid through an
- * invoice, which sets both. Voiding it keeps the row as a record and returns
+ * invoice: the invoice sets its payment status, and the method stays on the
+ * invoice payment, so it stays null here. Voiding it keeps the row as a record and returns
  * its units to stock, so every sum of retail sales filters on `voidedAt: null`.
  */
 export class RetailSale extends Model<
@@ -34,7 +35,7 @@ export class RetailSale extends Model<
   /** What is owed or was paid: the subtotal less the discount. */
   declare totalAmount: number;
   declare paymentStatus: CreationOptional<PaymentStatus>;
-  /** Null while an account sale is unpaid. */
+  /** Null for an account sale, paid or not: its method is on the invoice payment. */
   declare paymentMethod: PaymentMethod | null;
   declare paymentNotes: string | null;
   declare soldAt: Date;

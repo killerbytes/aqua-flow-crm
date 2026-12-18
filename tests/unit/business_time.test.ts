@@ -4,6 +4,7 @@ import {
   businessDateKey,
   endOfBusinessDay,
   startOfBusinessDay,
+  startOfBusinessWeek,
 } from "../../src/lib/business-time";
 
 // 01:30 on Nov 9 in Manila, but still Nov 8 in UTC.
@@ -23,6 +24,17 @@ describe("Unit - Business time (Asia/Manila)", () => {
     expect(startOfBusinessDay(AFTER_MIDNIGHT_MANILA, -13).toISOString()).toBe(
       "2026-10-26T16:00:00.000Z",
     );
+  });
+
+  it("should start the week at Manila Monday midnight", () => {
+    // Monday Nov 9 in Manila (still Sunday in UTC) starts its own week.
+    expect(startOfBusinessWeek(AFTER_MIDNIGHT_MANILA).toISOString()).toBe(
+      "2026-11-08T16:00:00.000Z",
+    );
+    // Sunday Nov 15, 23:00 Manila belongs to the week of Monday Nov 9.
+    expect(
+      startOfBusinessWeek(new Date("2026-11-15T15:00:00Z")).toISOString(),
+    ).toBe("2026-11-08T16:00:00.000Z");
   });
 
   it("should end the day just before the next Manila midnight", () => {

@@ -5,6 +5,7 @@ import {
   OrderStatus,
   PAGINATION,
   PaymentStatus,
+  WALK_IN_CUSTOMER_NAME,
 } from "@/lib/definitions";
 import { toPagination } from "@/lib/pagination";
 import {
@@ -33,7 +34,7 @@ import {
 import { countContainersOut, countLabel } from "./deleteBlockers";
 import { handleServiceError } from "./errorHandler";
 
-export const WALK_IN_CUSTOMER_NAME = "Walk-In / Counter Sales";
+export { WALK_IN_CUSTOMER_NAME };
 
 /** The walk-in account is found by its name, so no other customer may have it. */
 const rejectWalkInName = (name?: string) => {

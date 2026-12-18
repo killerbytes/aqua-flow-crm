@@ -117,11 +117,12 @@ export class DashboardService {
 
   /**
    * Money actually taken in today: direct order payments, invoice payments, and
-   * retail sales, which are paid when made, leaving out anything reversed or
-   * voided. This is what the till should hold.
+   * retail sales paid at the counter, leaving out anything reversed or voided.
+   * A sale charged to an account has no payment method and is collected through
+   * its invoice's payment instead. This is what the till should hold.
    */
   static async getCashCollected(start: Date, end: Date) {
-    const [orderPayments, invoicePayments, retailSales] = await Promise.all([
+    const [orderPayments, invoicePayments, allRetailSales] = await Promise.all([
       OrderPayment.findAll({
         attributes: ["amount", "paymentMethod"],
         where: { paidAt: { [Op.gte]: start, [Op.lt]: end }, reversedAt: null },
@@ -135,6 +136,7 @@ export class DashboardService {
       }),
       standingRetailSales(start, end, ["totalAmount", "paymentMethod"]),
     ]);
+    const retailSales = allRetailSales.filter((sale) => sale.paymentMethod !== null);
 
     const byMethod = new Map<string, number>();
     const add = (method: string | null, amount: number) => {
@@ -307,7 +309,7 @@ export class DashboardService {
     const totalCents = (rows: { balanceCents: number }[]) =>
       rows.reduce((sum, row) => sum + row.balanceCents, 0);
 
-    const unbilledSales = await RetailSaleService.getUnbilled();
+    const unbilledSales = await RetailSaleService.getUnbilled(undefined, { brief: true });
     const unbilled = sumCents(
       [...unbilledOrders, ...unbilledSales].map((line) => line.totalAmount),
     );

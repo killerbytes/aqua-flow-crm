@@ -198,9 +198,11 @@ export default async function RetailPage({ searchParams }: RetailPageProps) {
               <CardTitle>Sales</CardTitle>
               <CardDescription>
                 {sales.summary.sales} {sales.summary.sales === 1 ? "sale" : "sales"}{" "}
-                in this range: {formatPeso(sales.summary.total)} collected,{" "}
-                {formatPeso(sales.summary.discounts)} in discounts. Voided
-                sales are listed but not counted.
+                in this range: {formatPeso(sales.summary.total)} sold,{" "}
+                {formatPeso(sales.summary.discounts)} in discounts
+                {sales.summary.unpaid > 0 &&
+                  `, ${sales.summary.unpaid} still unpaid on account`}
+                . Voided sales are listed but not counted.
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-4">

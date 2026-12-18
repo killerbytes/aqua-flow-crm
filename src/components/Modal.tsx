@@ -36,7 +36,7 @@ export function Modal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         data-testid="modal-container"
-        className={`${maxWidthMap[maxWidth]} w-full flex flex-col ${className}`}
+        className={`${maxWidthMap[maxWidth]} w-full flex flex-col max-h-[calc(100dvh-2rem)] ${className}`}
       >
         <div data-testid="modal-box" className="hidden" />
         {(title || description) && (
@@ -62,7 +62,7 @@ export function Modal({
             )}
           </DialogHeader>
         )}
-        <div className="-mx-4 no-scrollbar max-h-[90vh] overflow-y-auto px-4">
+        <div className="-mx-4 no-scrollbarx min-h-0 flex-1 overflow-y-auto px-4">
           {children}
         </div>
       </DialogContent>

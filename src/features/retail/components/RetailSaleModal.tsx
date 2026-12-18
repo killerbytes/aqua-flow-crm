@@ -32,6 +32,7 @@ import {
   CustomerStatus,
   PAYMENT_METHOD_LABELS,
   PaymentMethod,
+  WALK_IN_CUSTOMER_NAME,
 } from "@/lib/definitions";
 import { fromCents, formatPeso, toCents } from "@/lib/money";
 import { useUIStore } from "@/store/uiStore";
@@ -270,8 +271,12 @@ const RetailSaleModalContent = () => {
   const items = useWatch({ control, name: "items" });
   const discount = useWatch({ control, name: "discount" });
   const customerId = useWatch({ control, name: "customerId" });
-  const chargeToAccount = useWatch({ control, name: "chargeToAccount" });
   const customer = lookupCustomers.find((c) => c.customerId === customerId);
+  // Only a customer on record can be charged, never the walk-in account. The
+  // switch's value is ignored once the customer can't be charged.
+  const canCharge = !!customerId && customer?.name !== WALK_IN_CUSTOMER_NAME;
+  const chargeToAccount =
+    useWatch({ control, name: "chargeToAccount" }) === true && canCharge;
   const isInactiveCustomer = customer?.status === CustomerStatus.INACTIVE;
   const bill = billOf(items, products, discount);
 
@@ -279,7 +284,9 @@ const RetailSaleModalContent = () => {
     startTransition(async () => {
       // An account sale has no payment method until its invoice is paid.
       const res = await createRetailSaleAction(
-        data.chargeToAccount ? { ...data, paymentMethod: undefined } : data,
+        chargeToAccount
+          ? { ...data, chargeToAccount, paymentMethod: undefined }
+          : { ...data, chargeToAccount },
       );
       if (!res.success) {
         const fieldError = Object.values(res.fieldErrors ?? {}).flat()[0];
@@ -292,7 +299,7 @@ const RetailSaleModalContent = () => {
       }
       toast.add({
         type: "success",
-        title: `Retail sale #${res.data.saleId} recorded: ${formatPeso(res.data.totalAmount)}${data.chargeToAccount ? " charged to account" : ""}`,
+        title: `Retail sale #${res.data.saleId} recorded: ${formatPeso(res.data.totalAmount)}${chargeToAccount ? " charged to account" : ""}`,
       });
       setRetailSaleModalOpen(false);
       router.refresh();
@@ -392,7 +399,7 @@ const RetailSaleModalContent = () => {
         </div>
       </div>
 
-      {customerId && (
+      {canCharge && (
         <Controller
           name="chargeToAccount"
           control={control}

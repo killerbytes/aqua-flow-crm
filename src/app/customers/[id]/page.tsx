@@ -59,6 +59,7 @@ import CustomerHistoryList from "@/features/customers/components/CustomerHistory
 import { mergeHistory } from "@/features/customers/history";
 import { CustomerStatus, UserRole } from "@/lib/definitions";
 import { parsePageParams, toPagination } from "@/lib/pagination";
+import { fromCents, toCents } from "@/lib/money";
 import { formatCurrency } from "@/lib/utils";
 import { redirect } from "next/navigation";
 import { Badge } from "@/components/ui/badge";
@@ -163,7 +164,14 @@ export default async function CustomerPage({
     (sum, b) => sum + (b.quantityOwed ?? 0),
     0,
   );
-  const unpaidOrders = Number(orders.summary?.unpaidOrders?.value || 0);
+  // Orders and account retail sales both count as owed and as sales.
+  const unpaid =
+    Number(orders.summary?.unpaidOrders?.value || 0) +
+    retailSales.summary.unpaid;
+  const deliveredSales = fromCents(
+    toCents(Number(orders.summary?.totalAmount?.value || 0)) +
+      toCents(retailSales.summary.total),
+  );
   const initials = customer.name
     .split(/\s+/)
     .filter(Boolean)
@@ -177,8 +185,8 @@ export default async function CustomerPage({
 
   const stats = [
     {
-      label: "Delivered Sales",
-      value: formatCurrency(Number(orders.summary?.totalAmount?.value || 0)),
+      label: "Sales",
+      value: formatCurrency(deliveredSales),
       icon: <TrendingUp className="size-4" />,
       warning: false,
     },
@@ -189,10 +197,10 @@ export default async function CustomerPage({
       warning: false,
     },
     {
-      label: "Unpaid Orders",
-      value: unpaidOrders,
+      label: "Unpaid",
+      value: unpaid,
       icon: <Receipt className="size-4" />,
-      warning: unpaidOrders > 0,
+      warning: unpaid > 0,
     },
     {
       label: "Containers Out",

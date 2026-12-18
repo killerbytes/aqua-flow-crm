@@ -220,6 +220,42 @@ describe("Integration - Retail Sales on Account", () => {
     expect(collectedAfter).toBe(collectedBefore);
   });
 
+  it("should leave an account sale out of the dashboard's cash collected until its invoice is paid", async () => {
+    const buyer = await newCustomer("Till Buyer");
+    const collected = () =>
+      DashboardService.getCashCollected(new Date(0), new Date(Date.now() + WEEK));
+    const before = await collected();
+
+    const sale = (await charge(buyer.customerId, 2))!;
+    const afterSale = await collected();
+    expect(afterSale.total).toBe(before.total);
+    expect(afterSale.paymentCount).toBe(before.paymentCount);
+    expect(afterSale.byMethod.NOT_RECORDED).toBe(before.byMethod.NOT_RECORDED);
+
+    const bill = (await invoice(buyer.customerId, [sale.saleId]))!;
+    await payInFull(bill.invoiceId, 500);
+    const afterPayment = await collected();
+    expect(afterPayment.total).toBe(before.total + 500);
+    expect(afterPayment.paymentCount).toBe(before.paymentCount + 1);
+    expect(afterPayment.byMethod.GCASH).toBe((before.byMethod.GCASH ?? 0) + 500);
+  });
+
+  it("should count a customer's unpaid account sales in the sales summary until paid", async () => {
+    const buyer = await newCustomer("Summary Buyer");
+    const unpaid = async () =>
+      (await RetailSaleService.getAll({ query: { customerId: buyer.customerId } }))
+        .summary.unpaid;
+
+    const sale = (await charge(buyer.customerId))!;
+    await charge(buyer.customerId);
+    expect(await unpaid()).toBe(2);
+
+    const bill = (await invoice(buyer.customerId, [sale.saleId]))!;
+    expect(await unpaid()).toBe(2);
+    await payInFull(bill.invoiceId, 250);
+    expect(await unpaid()).toBe(1);
+  });
+
   it("should keep a customer with an unpaid sale from being deleted or set inactive", async () => {
     const buyer = await newCustomer("Blocked Buyer");
     await charge(buyer.customerId);

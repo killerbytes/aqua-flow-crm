@@ -356,7 +356,7 @@ describe("Integration - Retail Sales", () => {
         query: { customerId: buyer.customerId },
       });
       expect(page.rows).toHaveLength(2);
-      expect(page.summary).toEqual({ sales: 1, total: 90, discounts: 10 });
+      expect(page.summary).toEqual({ sales: 1, total: 90, discounts: 10, unpaid: 0 });
     });
   });
 

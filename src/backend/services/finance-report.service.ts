@@ -549,7 +549,7 @@ export class FinanceReportService {
         ],
       }),
       InvoiceDetail.findAll({ attributes: ["orderId"], where: { voidedAt: null } }),
-      RetailSaleService.getUnbilled(),
+      RetailSaleService.getUnbilled(undefined, { brief: true }),
     ]);
 
     const payments = openInvoices.length
