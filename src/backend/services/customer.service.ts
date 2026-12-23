@@ -5,6 +5,7 @@ import {
   OrderStatus,
   PAGINATION,
   PaymentStatus,
+  WALK_IN_CUSTOMER_NAME,
 } from "@/lib/definitions";
 import { toPagination } from "@/lib/pagination";
 import {
@@ -23,6 +24,7 @@ import {
   Invoice,
   Order,
   ProductInventory,
+  RetailSale,
 } from "../models";
 import {
   CustomerSchema,
@@ -32,7 +34,7 @@ import {
 import { countContainersOut, countLabel } from "./deleteBlockers";
 import { handleServiceError } from "./errorHandler";
 
-export const WALK_IN_CUSTOMER_NAME = "Walk-In / Counter Sales";
+export { WALK_IN_CUSTOMER_NAME };
 
 /** The walk-in account is found by its name, so no other customer may have it. */
 const rejectWalkInName = (name?: string) => {
@@ -215,6 +217,12 @@ export class CustomerService {
             `Can't set this customer to inactive: ${countLabel(containersOut, "container")} still out`,
           );
         }
+        const unpaidSales = await countUnpaidRetailSales(customer.customerId, t);
+        if (unpaidSales > 0) {
+          throw new Error(
+            `Can't set this customer to inactive: ${countLabel(unpaidSales, "unpaid retail sale")}`,
+          );
+        }
       }
 
       try {
@@ -366,5 +374,17 @@ const getDeleteBlockers = async (customerId: number, transaction: Transaction) =
     blockers.push(countLabel(containersOut, "container") + " still out");
   }
 
+  const unpaidSales = await countUnpaidRetailSales(customerId, transaction);
+  if (unpaidSales > 0) {
+    blockers.push(countLabel(unpaidSales, "unpaid retail sale"));
+  }
+
   return blockers;
 };
+
+/** Account retail sales still owed, invoiced or not. */
+const countUnpaidRetailSales = (customerId: number, transaction: Transaction) =>
+  RetailSale.count({
+    where: { customerId, paymentStatus: PaymentStatus.UNPAID, voidedAt: null },
+    transaction,
+  });

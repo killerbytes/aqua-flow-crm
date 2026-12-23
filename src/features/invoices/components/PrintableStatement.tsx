@@ -1,6 +1,7 @@
 "use client";
 
 import type { Invoice, InvoicePayment } from "@/types/models";
+import { lineLabel } from "./InvoiceDetailList";
 import { ColorBadge } from "@/components/presentation";
 import { Button } from "@/components/ui/button";
 import { useSidebar } from "@/components/ui/sidebar";
@@ -149,7 +150,7 @@ export default function PrintableStatement({
           <table className="w-full text-left text-sm border-collapse">
             <thead>
               <tr className="border-b-2 border-slate-800 text-xs font-bold text-slate-600 uppercase">
-                <th className="py-2">Order #</th>
+                <th className="py-2">Order / Sale #</th>
                 <th className="py-2">Date</th>
                 <th className="py-2 text-right">Total</th>
               </tr>
@@ -157,13 +158,29 @@ export default function PrintableStatement({
             <tbody className="divide-y divide-slate-200">
               {invoice.invoiceDetails?.length > 0 ? (
                 invoice.invoiceDetails?.map((detail) => (
-                  <tr key={detail.orderId} className="text-slate-800">
-                    <td className="py-2.5 font-mono">#{detail.orderId}</td>
+                  <tr key={detail.id} className="text-slate-800">
+                    <td className="py-2.5 font-mono">
+                      {lineLabel(detail)}
+                    </td>
                     <td className="py-2.5 font-medium">
-                      {formatDate(detail.order?.createdAt)}
+                      {formatDate(
+                        detail.order?.createdAt ?? detail.retailSale?.soldAt,
+                      )}
+                      {detail.retailSale && (
+                        <span className="block text-xs text-slate-500">
+                          {(detail.retailSale.items ?? [])
+                            .map(
+                              (item) =>
+                                `${item.product?.name ?? "Unknown product"} × ${item.quantity}`,
+                            )
+                            .join(", ")}
+                        </span>
+                      )}
                     </td>
                     <td className="py-2.5 text-right font-mono font-semibold">
-                      {formatCurrency(detail.order?.totalAmount)}
+                      {formatCurrency(
+                        (detail.order ?? detail.retailSale)?.totalAmount,
+                      )}
                     </td>
                   </tr>
                 ))

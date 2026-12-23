@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { Order, ProductInventory, User } from "../../src/backend/models";
+import { Order, ProductInventory, Rider, User } from "../../src/backend/models";
 import {
   CustomerService,
   EquipmentService,
@@ -79,13 +79,13 @@ describe("Integration - Dashboard Additions", () => {
     });
   });
 
-  describe("deliveries by driver", () => {
+  describe("deliveries by rider", () => {
     it("should record who marked an order delivered", async () => {
       const driver = await User.create({
-        name: "Driver Dan",
-        username: "driverdan",
+        name: "Cashier Dan",
+        username: "cashierdan",
         passwordHash: "x",
-        role: "DELIVERY",
+        role: "CASHIER",
       });
       const order = await pendingOrder();
 
@@ -111,33 +111,30 @@ describe("Integration - Dashboard Additions", () => {
       expect((await Order.findByPk(order.orderId))?.deliveredBy).toBe(USER_ID);
     });
 
-    it("should count today's deliveries per person, busiest first", async () => {
+    it("should count today's deliveries per rider, busiest first", async () => {
       const before = (await DashboardService.getSummary()).drivers;
-      const driver = await User.create({
-        name: "Driver Dee",
-        username: "driverdee",
-        passwordHash: "x",
-        role: "DELIVERY",
-      });
+      const rider = await Rider.create({ name: "Rider Dee" });
       for (let i = 0; i < 2; i++) {
         const order = await pendingOrder();
-        await OrderService.updateStatus(order.orderId, OrderStatus.DELIVERED, {
-          userId: driver.userId,
-        });
+        await OrderService.updateStatus(
+          order.orderId,
+          OrderStatus.DELIVERED,
+          { userId: USER_ID },
+          rider.riderId,
+        );
       }
-      // Delivered before this was recorded: no one to credit.
-      const legacy = await pendingOrder();
-      await Order.update(
-        { status: OrderStatus.DELIVERED, deliveredAt: new Date(), deliveredBy: null },
-        { where: { orderId: legacy.orderId } },
-      );
+      // Delivered straight from pending with no rider: left out.
+      const noRider = await pendingOrder();
+      await OrderService.updateStatus(noRider.orderId, OrderStatus.DELIVERED, {
+        userId: USER_ID,
+      });
 
       const { drivers } = await DashboardService.getSummary();
-      const countFor = (name: string, list = drivers) =>
-        list.find((d) => d.name === name)?.count ?? 0;
+      const total = (list: typeof drivers) =>
+        list.reduce((sum, d) => sum + d.count, 0);
 
-      expect(countFor("Driver Dee")).toBe(2);
-      expect(countFor("Not recorded") - countFor("Not recorded", before)).toBe(1);
+      expect(drivers.find((d) => d.name === "Rider Dee")?.count).toBe(2);
+      expect(total(drivers) - total(before)).toBe(2);
       expect(drivers.map((d) => d.count)).toEqual(
         [...drivers.map((d) => d.count)].sort((a, b) => b - a),
       );

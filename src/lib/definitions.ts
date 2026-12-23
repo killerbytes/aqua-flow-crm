@@ -1,6 +1,9 @@
 /** How many Philippine days back staff can date an order. Later dates are refused. */
 export const MAX_ORDER_BACKDATE_DAYS = 30;
 
+/** The shared account for counter sales, found by this name. */
+export const WALK_IN_CUSTOMER_NAME = "Walk-In / Counter Sales";
+
 export const PAGINATION = {
   PAGE: 1,
   PAGE_SIZE: 25,
@@ -12,7 +15,6 @@ export const UserRole = {
   ADMIN: "ADMIN",
   MANAGER: "MANAGER",
   CASHIER: "CASHIER",
-  DELIVERY: "DELIVERY",
 } as const;
 export type UserRole = (typeof UserRole)[keyof typeof UserRole];
 
@@ -31,11 +33,6 @@ export const USER_ROLE_OPTIONS = [
     value: UserRole.CASHIER,
     label: "Cashier",
     description: "Standard order creation & customer management",
-  },
-  {
-    value: UserRole.DELIVERY,
-    label: "Delivery Personnel",
-    description: "Order delivery & container collection",
   },
 ];
 
@@ -297,7 +294,6 @@ export const USER_ROLE_BADGE_COLOR: Record<UserRole, string> = {
   [UserRole.ADMIN]: "bg-red-100 text-black border-red-500",
   [UserRole.MANAGER]: "bg-blue-100 text-black border-blue-500",
   [UserRole.CASHIER]: "bg-yellow-100 text-black border-yellow-500",
-  [UserRole.DELIVERY]: "bg-green-100 text-black border-green-500",
 };
 
 export const CUSTOMER_STATUS_BADGE_COLOR: Record<CustomerStatus, string> = {

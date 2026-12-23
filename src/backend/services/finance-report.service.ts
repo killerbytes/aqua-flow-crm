@@ -28,6 +28,7 @@ import {
 } from "date-fns";
 import { formatInTimeZone, toZonedTime } from "date-fns-tz";
 import { Op } from "sequelize";
+import { RetailSaleService } from "./retail.service";
 import {
   Customer,
   Invoice,
@@ -293,7 +294,8 @@ export class FinanceReportService {
    * received in it. Delivered orders are dated by delivery and retail sales by
    * when they were made, as on the dashboard; voided retail sales don't count.
    * Collections go by payment date, leaving out anything reversed. A retail
-   * sale is paid when made, so it is a collection on the same day.
+   * sale paid at the counter is a collection on the day it was made; one
+   * charged to an account is collected through its invoice's payments.
    */
   static async getSales(range: DateRange, group: SalesGroup = "day"): Promise<SalesReport> {
     const inRange = { [Op.gte]: range.start, [Op.lt]: range.end };
@@ -465,7 +467,9 @@ export class FinanceReportService {
     };
     orderPayments.forEach((p) => collect(p.paymentMethod, toCents(p.amount), "order"));
     invoicePayments.forEach((p) => collect(p.paymentMethod, toCents(p.paymentAmount), "invoice"));
-    retailSales.forEach((sale) => collect(sale.paymentMethod, toCents(sale.totalAmount), "retail"));
+    retailSales
+      .filter((sale) => sale.paymentMethod !== null)
+      .forEach((sale) => collect(sale.paymentMethod, toCents(sale.totalAmount), "retail"));
 
     const methodOrder = [...Object.values(PAYMENT_METHOD_LABELS), NOT_RECORDED];
     const collectionRows = [...methods]
@@ -524,11 +528,12 @@ export class FinanceReportService {
   /**
    * What each customer owes, by how far past due. Open invoices count what's
    * left after payments that stand, from the due date. Delivered orders that
-   * are unpaid and not on an active invoice are due on delivery. The grand
+   * are unpaid and not on an active invoice are due on delivery, and account
+   * retail sales not on one are due when sold. The grand
    * total matches the dashboard's receivables.
    */
   static async getReceivablesAging(now: Date = new Date()): Promise<AgingReport> {
-    const [openInvoices, unpaidOrders, invoiced] = await Promise.all([
+    const [openInvoices, unpaidOrders, invoiced, unbilledSales] = await Promise.all([
       Invoice.findAll({
         attributes: ["invoiceId", "customerId", "amount", "dueDate", "dateIssued"],
         where: { status: [InvoiceStatus.UNPAID, InvoiceStatus.PARTIAL] },
@@ -544,6 +549,7 @@ export class FinanceReportService {
         ],
       }),
       InvoiceDetail.findAll({ attributes: ["orderId"], where: { voidedAt: null } }),
+      RetailSaleService.getUnbilled(undefined, { brief: true }),
     ]);
 
     const payments = openInvoices.length
@@ -570,7 +576,10 @@ export class FinanceReportService {
       unbilledOrders: number;
     } & Record<AgingBucket, number>;
     const tallies = new Map<number, Tally>();
-    const tallyFor = (customerId: number, customer?: Customer | null) => {
+    const tallyFor = (
+      customerId: number,
+      customer?: Pick<Customer, "name" | "phone"> | null,
+    ) => {
       let tally = tallies.get(customerId);
       if (!tally) {
         tally = {
@@ -602,7 +611,7 @@ export class FinanceReportService {
       tally[bucketOf(businessDaysBetween(due, now))] += owedCents;
     }
 
-    const invoicedIds = new Set(invoiced.map((detail) => detail.orderId));
+    const invoicedIds = new Set(invoiced.flatMap((detail) => detail.orderId ?? []));
     for (const order of unpaidOrders) {
       if (invoicedIds.has(order.orderId)) continue;
       const owedCents = toCents(order.totalAmount);
@@ -611,6 +620,15 @@ export class FinanceReportService {
       tally.unbilledOrders++;
       // Orders delivered before delivery dates were recorded age from when they were placed.
       tally[bucketOf(businessDaysBetween(order.deliveredAt ?? order.createdAt, now))] += owedCents;
+    }
+
+    // Account retail sales are due when sold.
+    for (const sale of unbilledSales) {
+      const owedCents = toCents(sale.totalAmount);
+      if (owedCents === 0) continue;
+      const tally = tallyFor(sale.customerId, sale.customer);
+      tally.unbilledOrders++;
+      tally[bucketOf(businessDaysBetween(sale.soldAt, now))] += owedCents;
     }
 
     const toRow = (customerId: number | null, tally: Tally): AgingRow => {

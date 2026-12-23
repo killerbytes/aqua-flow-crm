@@ -36,7 +36,9 @@ export type PermissionAction =
   /** Restock or write off retail items; separate from ADJUST_INVENTORY (refill equipment). */
   | "ADJUST_RETAIL_STOCK"
   /** Void a retail sale, which returns its units to stock. */
-  | "VOID_RETAIL_SALE";
+  | "VOID_RETAIL_SALE"
+  /** Add, edit, and deactivate delivery riders. */
+  | "MANAGE_RIDERS";
 
 const ROLE_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
   [UserRole.ADMIN]: [
@@ -70,6 +72,7 @@ const ROLE_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     "SELL_RETAIL",
     "ADJUST_RETAIL_STOCK",
     "VOID_RETAIL_SALE",
+    "MANAGE_RIDERS",
   ],
   [UserRole.MANAGER]: [
     "VIEW_DASHBOARD",
@@ -99,6 +102,7 @@ const ROLE_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     "SELL_RETAIL",
     "ADJUST_RETAIL_STOCK",
     "VOID_RETAIL_SALE",
+    "MANAGE_RIDERS",
   ],
   [UserRole.CASHIER]: [
     "VIEW_DASHBOARD",
@@ -119,8 +123,8 @@ const ROLE_PERMISSIONS: Record<UserRole, PermissionAction[]> = {
     "VIEW_RETAIL",
     "SELL_RETAIL",
     "ADJUST_RETAIL_STOCK",
+    "MANAGE_RIDERS",
   ],
-  [UserRole.DELIVERY]: ["VIEW_ORDERS", "UPDATE_DELIVERY_STATUS"],
 };
 
 /**

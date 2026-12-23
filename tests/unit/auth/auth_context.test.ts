@@ -172,8 +172,8 @@ describe("Unit - Auth Context", () => {
     });
 
     it("should return the signed-in user", async () => {
-      await signInAsRole(UserRole.DELIVERY);
-      expect((await requirePageUser()).role).toBe(UserRole.DELIVERY);
+      await signInAsRole(UserRole.CASHIER);
+      expect((await requirePageUser()).role).toBe(UserRole.CASHIER);
     });
   });
 
@@ -188,8 +188,6 @@ describe("Unit - Auth Context", () => {
 
     it.each([
       [UserRole.CASHIER, "VIEW_USERS", "/"],
-      [UserRole.DELIVERY, "VIEW_USERS", "/orders"],
-      [UserRole.DELIVERY, "VIEW_DASHBOARD", "/orders"],
       [UserRole.MANAGER, "EXPORT_REPORTS", "/"],
       [UserRole.CASHIER, "EXPORT_REPORTS", "/"],
     ] as const)(

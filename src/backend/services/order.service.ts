@@ -32,6 +32,7 @@ import {
   OrderDetail,
   OrderPayment,
   ProductInventory,
+  Rider,
   sequelize,
   User,
 } from "../models";
@@ -48,6 +49,7 @@ import {
 } from "../schemas/zodSchemas";
 import { CustomerService, WALK_IN_CUSTOMER_NAME } from "./customer.service";
 import { ProductService } from "./product.service";
+import { RiderService } from "./rider.service";
 
 /** The order list's filter. Its status conditions are built up in steps. */
 type OrderWhere = Omit<WhereAttributeHash<Attributes<Order>>, "status"> & {
@@ -63,6 +65,7 @@ export interface OrderQueryParams {
     startDate?: string;
     endDate?: string;
     paymentStatus?: PaymentStatus;
+    riderId?: number;
     isInvoice?: boolean;
   };
   sort?: string;
@@ -86,6 +89,7 @@ export class OrderService {
         status,
         paymentStatus,
         customerId,
+        riderId,
         isInvoice = false,
       } = query;
 
@@ -93,11 +97,14 @@ export class OrderService {
         where.status = {
           [Op.ne]: OrderStatus.CANCELLED,
         };
+        // Retail lines have no order. A NULL in NOT IN would match nothing.
         const invoiced = await InvoiceDetail.findAll({
           attributes: ["orderId"],
-          where: { voidedAt: null },
+          where: { voidedAt: null, orderId: { [Op.ne]: null } },
         });
-        where.orderId = { [Op.notIn]: invoiced.map((d) => d.orderId) };
+        where.orderId = {
+          [Op.notIn]: invoiced.flatMap((d) => d.orderId ?? []),
+        };
       }
 
       if (status) {
@@ -106,6 +113,7 @@ export class OrderService {
 
       if (customerId) where.customerId = customerId;
       if (paymentStatus) where.paymentStatus = paymentStatus;
+      if (riderId) where.riderId = riderId;
 
       if (startDate || endDate) {
         const createdAtFilter: { [Op.gte]?: Date; [Op.lte]?: Date } = {};
@@ -163,6 +171,7 @@ export class OrderService {
               },
             ],
           },
+          { model: Rider, as: "rider", attributes: ["riderId", "name"] },
         ],
         distinct: true,
       });
@@ -202,6 +211,7 @@ export class OrderService {
         { model: User, as: "user", paranoid: false },
         { model: User, as: "deliveredByUser", paranoid: false },
         { model: User, as: "voidedByUser", paranoid: false },
+        { model: Rider, as: "rider" },
         {
           model: OrderDetail,
           as: "orderDetails",
@@ -447,10 +457,19 @@ export class OrderService {
     return await this.get(orderId);
   }
 
+  /**
+   * Moves an order along its delivery steps. `riderId` is optional when it goes
+   * out for delivery, and required when it is delivered from out for delivery,
+   * where it falls back to the rider already assigned, who must still be
+   * active. Sending the same out-for-delivery status with a new `riderId`
+   * changes the rider. Back to pending clears the rider. Orders delivered
+   * straight from pending may have none.
+   */
   static async updateStatus(
     id: number | string,
     status: OrderStatus | string,
     user?: UserSession,
+    riderId?: number | null,
   ) {
     const targetStatus = status as OrderStatus;
 
@@ -471,6 +490,16 @@ export class OrderService {
       const currentStatus = order.status;
 
       if (currentStatus === targetStatus) {
+        // The same status changes nothing, except that an order out for
+        // delivery can be handed to another rider.
+        if (
+          targetStatus === OrderStatus.OUT_FOR_DELIVERY &&
+          riderId != null &&
+          riderId !== order.riderId
+        ) {
+          const rider = await RiderService.requireActive(riderId, t);
+          await order.update({ riderId: rider.riderId }, { transaction: t });
+        }
         return toPlain(order);
       }
 
@@ -518,9 +547,27 @@ export class OrderService {
         );
       }
 
+      let nextRiderId = order.riderId;
+      if (targetStatus === OrderStatus.PENDING) {
+        nextRiderId = null;
+      } else if (riderId != null) {
+        nextRiderId = (await RiderService.requireActive(riderId, t)).riderId;
+      } else if (targetStatus === OrderStatus.DELIVERED && nextRiderId !== null) {
+        // The rider assigned at dispatch may have been deactivated since.
+        await RiderService.requireActive(nextRiderId, t);
+      }
+      if (
+        targetStatus === OrderStatus.DELIVERED &&
+        currentStatus === OrderStatus.OUT_FOR_DELIVERY &&
+        nextRiderId === null
+      ) {
+        throw new Error("Pick the rider who delivered this order");
+      }
+
       await order.update(
         {
           status: targetStatus,
+          riderId: nextRiderId,
           ...(targetStatus === OrderStatus.DELIVERED
             ? { deliveredAt: new Date(), deliveredBy: currentUser?.userId ?? null }
             : {}),

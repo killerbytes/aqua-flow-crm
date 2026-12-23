@@ -15,6 +15,7 @@ import { RetailProduct } from "./RetailProduct";
 import { RetailSale } from "./RetailSale";
 import { RetailSaleItem } from "./RetailSaleItem";
 import { RetailStockEntry } from "./RetailStockEntry";
+import { Rider } from "./Rider";
 import { User } from "./User";
 
 // In dev, hot reload can re-run this file while some model modules stay cached
@@ -38,6 +39,7 @@ for (const model of [
   RetailSale,
   RetailSaleItem,
   RetailStockEntry,
+  Rider,
   User,
 ]) {
   (model as unknown as { associations: object }).associations = {};
@@ -94,6 +96,7 @@ OrderDetail.belongsTo(Order, { foreignKey: "orderId", as: "order" });
 Order.belongsTo(User, { foreignKey: "createdBy", as: "user" });
 Order.belongsTo(User, { foreignKey: "deliveredBy", as: "deliveredByUser" });
 Order.belongsTo(User, { foreignKey: "voidedBy", as: "voidedByUser" });
+Order.belongsTo(Rider, { foreignKey: "riderId", as: "rider" });
 Order.hasMany(OrderPayment, { foreignKey: "orderId", as: "orderPayments" });
 OrderPayment.belongsTo(Order, { foreignKey: "orderId", as: "order" });
 OrderPayment.belongsTo(User, { foreignKey: "loggedBy", as: "user" });
@@ -109,6 +112,10 @@ Invoice.hasMany(InvoiceDetail, {
 });
 InvoiceDetail.belongsTo(Invoice, { foreignKey: "invoiceId", as: "invoice" });
 InvoiceDetail.belongsTo(Order, { foreignKey: "orderId", as: "order" });
+InvoiceDetail.belongsTo(RetailSale, {
+  foreignKey: "retailSaleId",
+  as: "retailSale",
+});
 
 Invoice.hasMany(InvoicePayment, {
   foreignKey: "invoiceId",
@@ -339,6 +346,7 @@ export {
   RetailSale,
   RetailSaleItem,
   RetailStockEntry,
+  Rider,
   sequelize,
   User,
 };

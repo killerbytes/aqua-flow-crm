@@ -22,10 +22,11 @@ import {
   ProductInventory,
   RetailProduct,
   RetailSale,
-  User,
+  Rider,
 } from "../models";
 import { WALK_IN_CUSTOMER_NAME } from "./customer.service";
 import { EquipmentService } from "./equipment.service";
+import { RetailSaleService } from "./retail.service";
 
 export { BUSINESS_TIMEZONE };
 export const CHURN_DAYS = 7;
@@ -116,11 +117,12 @@ export class DashboardService {
 
   /**
    * Money actually taken in today: direct order payments, invoice payments, and
-   * retail sales, which are paid when made, leaving out anything reversed or
-   * voided. This is what the till should hold.
+   * retail sales paid at the counter, leaving out anything reversed or voided.
+   * A sale charged to an account has no payment method and is collected through
+   * its invoice's payment instead. This is what the till should hold.
    */
   static async getCashCollected(start: Date, end: Date) {
-    const [orderPayments, invoicePayments, retailSales] = await Promise.all([
+    const [orderPayments, invoicePayments, allRetailSales] = await Promise.all([
       OrderPayment.findAll({
         attributes: ["amount", "paymentMethod"],
         where: { paidAt: { [Op.gte]: start, [Op.lt]: end }, reversedAt: null },
@@ -134,6 +136,7 @@ export class DashboardService {
       }),
       standingRetailSales(start, end, ["totalAmount", "paymentMethod"]),
     ]);
+    const retailSales = allRetailSales.filter((sale) => sale.paymentMethod !== null);
 
     const byMethod = new Map<string, number>();
     const add = (method: string | null, amount: number) => {
@@ -203,27 +206,21 @@ export class DashboardService {
     }));
   }
 
-  /** Orders delivered today, per person who marked them delivered. */
+  /** Orders delivered today, per rider. Orders without a rider are left out. */
   static async getDeliveriesByDriver(start: Date, end: Date) {
     const orders = await Order.findAll({
-      attributes: ["deliveredBy"],
+      attributes: ["riderId"],
       where: {
         status: OrderStatus.DELIVERED,
         deliveredAt: { [Op.gte]: start, [Op.lt]: end },
+        riderId: { [Op.ne]: null },
       },
-      include: [
-        {
-          model: User,
-          as: "deliveredByUser",
-          attributes: ["name"],
-          paranoid: false,
-        },
-      ],
+      include: [{ model: Rider, as: "rider", attributes: ["name"] }],
     });
 
     const counts = new Map<string, number>();
     for (const order of orders) {
-      const name = order.deliveredByUser?.name ?? "Not recorded";
+      const name = order.rider?.name ?? "Unknown rider";
       counts.set(name, (counts.get(name) ?? 0) + 1);
     }
     return [...counts]
@@ -256,13 +253,15 @@ export class DashboardService {
   }
 
   /**
-   * Money customers owe: delivered orders not yet paid or invoiced, plus what's
+   * Money customers owe: delivered orders and account retail sales not yet
+   * paid or invoiced, plus what's
    * left on open invoices. Overdue is the part of the latter past its due date.
    */
   static async getReceivables(now: Date) {
+    // Retail lines have no order. A NULL in NOT IN would match nothing.
     const invoiced = await InvoiceDetail.findAll({
       attributes: ["orderId"],
-      where: { voidedAt: null },
+      where: { voidedAt: null, orderId: { [Op.ne]: null } },
     });
 
     const unbilledOrders = await Order.findAll({
@@ -270,7 +269,9 @@ export class DashboardService {
       where: {
         status: OrderStatus.DELIVERED,
         paymentStatus: PaymentStatus.UNPAID,
-        orderId: { [Op.notIn]: invoiced.map((detail) => detail.orderId) },
+        orderId: {
+          [Op.notIn]: invoiced.flatMap((detail) => detail.orderId ?? []),
+        },
       },
     });
 
@@ -308,12 +309,18 @@ export class DashboardService {
     const totalCents = (rows: { balanceCents: number }[]) =>
       rows.reduce((sum, row) => sum + row.balanceCents, 0);
 
-    const unbilled = sumCents(unbilledOrders.map((order) => order.totalAmount));
+    const unbilledSales = await RetailSaleService.getUnbilled(undefined, { brief: true });
+    const unbilled = sumCents(
+      [...unbilledOrders, ...unbilledSales].map((line) => line.totalAmount),
+    );
     const invoicedBalance = fromCents(totalCents(balances));
 
     return {
       total: fromCents(toCents(unbilled) + toCents(invoicedBalance)),
-      unbilled: { amount: unbilled, count: unbilledOrders.length },
+      unbilled: {
+        amount: unbilled,
+        count: unbilledOrders.length + unbilledSales.length,
+      },
       openInvoices: { amount: invoicedBalance, count: openInvoices.length },
       overdueInvoices: {
         amount: fromCents(totalCents(overdue)),

@@ -28,14 +28,17 @@ const PAYMENT_LABELS: Record<string, string> = {
 
 /**
  * `startDate` and `endDate` are the range the server applied, as millisecond
- * timestamps: today when the URL names none, or empty for all time.
+ * timestamps: this week so far when the URL names none, or empty for all time.
  */
 export default function OrderListFilter({
   startDate: startParam,
   endDate: endParam,
+  riderName,
 }: {
   startDate: string;
   endDate: string;
+  /** The rider the list is filtered to, if any. */
+  riderName?: string;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -44,9 +47,11 @@ export default function OrderListFilter({
   const status = searchParams.get("status") ?? "ALL";
   const paymentStatus = searchParams.get("paymentStatus") ?? "ALL";
 
-  // Today is the default, so only a range set in the URL counts as a filter.
+  // This week is the default, so only a range set in the URL counts as a filter.
   const hasFilters =
-    ["startDate", "endDate", "range"].some((key) => searchParams.has(key)) ||
+    ["startDate", "endDate", "range", "riderId"].some((key) =>
+      searchParams.has(key),
+    ) ||
     status !== "ALL" ||
     paymentStatus !== "ALL";
 
@@ -79,6 +84,17 @@ export default function OrderListFilter({
           }
         />
       </div>
+
+      {searchParams.has("riderId") && (
+        <Button
+          size="sm"
+          variant="secondary"
+          aria-label="Stop filtering by rider"
+          onClick={() => push({ riderId: null })}
+        >
+          Rider: {riderName ?? "Unknown"} <X className="size-4" />
+        </Button>
+      )}
 
       <div className="flex flex-wrap items-center gap-2 md:ml-auto">
         <Select
@@ -132,6 +148,7 @@ export default function OrderListFilter({
                 startDate: null,
                 endDate: null,
                 range: null,
+                riderId: null,
               })
             }
           >

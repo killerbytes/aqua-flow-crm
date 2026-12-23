@@ -175,7 +175,12 @@ export const InvoiceSchema = z.object({
   dueDate: z.union([z.date(), z.string()]).optional(),
   paymentDate: z.union([z.date(), z.string()]).optional(),
   status: z.nativeEnum(InvoiceStatus),
-  items: z.array(z.number()).min(1, "At least one order is required"),
+  /** Order ids. */
+  items: z.array(z.number()),
+  retailSaleIds: z.array(z.number()).optional(),
+}).refine((invoice) => invoice.items.length + (invoice.retailSaleIds?.length ?? 0) > 0, {
+  message: "At least one order or retail sale is required",
+  path: ["items"],
 });
 
 export const VoidInvoiceSchema = z.object({
@@ -203,6 +208,21 @@ export const RetailProductSchema = z.object({
     .optional(),
 });
 
+/** A delivery rider. An empty phone is stored as null. */
+export const RiderSchema = z.object({
+  name: z.string().trim().min(2, "Rider name must be at least 2 characters"),
+  phone: z
+    .string()
+    .trim()
+    .regex(/^(?:\+63|0)\s?9\d{2}[\s-]?\d{3}[\s-]?\d{4}$/, {
+      message: "Invalid mobile number",
+    })
+    .or(z.literal(""))
+    .nullable()
+    .optional(),
+  isActive: z.boolean().optional(),
+});
+
 /**
  * A retail sale as staff record it. Prices always come from the database, so
  * there is no price field; the discount is the one amount staff set. Without
@@ -225,8 +245,13 @@ export const RetailSaleSchema = z.object({
     .number("Discount must be a number")
     .min(0, "Discount can't be negative")
     .optional(),
-  paymentMethod: z.nativeEnum(PaymentMethod),
+  /** Record it unpaid on the customer's account, to be invoiced later. */
+  chargeToAccount: z.boolean().optional(),
+  paymentMethod: z.nativeEnum(PaymentMethod).optional(),
   paymentNotes: z.string().optional(),
+}).refine((sale) => sale.chargeToAccount || sale.paymentMethod, {
+  message: "Payment method is required",
+  path: ["paymentMethod"],
 });
 
 export const RetailStockAdjustmentSchema = z
@@ -283,3 +308,4 @@ export type RetailStockAdjustmentFormData = z.infer<
   typeof RetailStockAdjustmentSchema
 >;
 export type VoidRetailSaleFormData = z.infer<typeof VoidRetailSaleSchema>;
+export type RiderFormData = z.infer<typeof RiderSchema>;

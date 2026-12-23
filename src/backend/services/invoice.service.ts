@@ -13,6 +13,7 @@ import {
   Includeable,
   Op,
   OrderItem,
+  Transaction,
   WhereAttributeHash,
 } from "sequelize";
 import {
@@ -21,6 +22,9 @@ import {
   InvoiceDetail,
   InvoicePayment,
   Order,
+  RetailProduct,
+  RetailSale,
+  RetailSaleItem,
   sequelize,
   User,
 } from "../models";
@@ -118,6 +122,17 @@ export class InvoiceService {
               model: Order,
               as: "order",
             },
+            {
+              model: RetailSale,
+              as: "retailSale",
+              include: [
+                {
+                  model: RetailSaleItem,
+                  as: "items",
+                  include: [{ model: RetailProduct, as: "product" }],
+                },
+              ],
+            },
           ],
         },
         {
@@ -140,9 +155,14 @@ export class InvoiceService {
 
     return invoice ? toPlain(invoice) : undefined;
   }
+  /**
+   * Bills a customer's unpaid orders and unpaid account retail sales together.
+   * Neither can already be on an active invoice.
+   */
   static async create(data: InvoiceFormData, userId: number) {
     return await sequelize.transaction(async (t) => {
       const orderIds = [...new Set(data.items)];
+      const saleIds = [...new Set(data.retailSaleIds ?? [])];
 
       const customer = await Customer.findByPk(data.customerId, {
         transaction: t,
@@ -156,21 +176,53 @@ export class InvoiceService {
         );
       }
 
-      // Locked so an order can't be paid or cancelled while being invoiced.
-      const orders = await Order.findAll({
-        where: {
-          orderId: orderIds,
-          customerId: data.customerId,
-        },
-        transaction: t,
-        lock: t.LOCK.UPDATE,
-      });
+      // Locked so an order can't be paid or cancelled, or a sale voided, while
+      // being invoiced.
+      const orders = orderIds.length
+        ? await Order.findAll({
+            where: {
+              orderId: orderIds,
+              customerId: data.customerId,
+            },
+            transaction: t,
+            lock: t.LOCK.UPDATE,
+          })
+        : [];
+      const sales = saleIds.length
+        ? await RetailSale.findAll({
+            where: { saleId: saleIds, customerId: data.customerId },
+            transaction: t,
+            lock: t.LOCK.UPDATE,
+          })
+        : [];
 
-      if (orders.length === 0) {
-        throw new Error("No valid orders found for invoice creation");
+      if (orders.length + sales.length === 0) {
+        throw new Error(
+          "No valid orders or retail sales found for invoice creation",
+        );
       }
       if (orders.length !== orderIds.length) {
         throw new Error("Some orders were not found for this customer");
+      }
+      if (sales.length !== saleIds.length) {
+        throw new Error("Some retail sales were not found for this customer");
+      }
+
+      const listSales = (matching: RetailSale[]) =>
+        matching.map((sale) => `#${sale.saleId}`).join(", ");
+      const voidedSales = sales.filter((sale) => sale.voidedAt);
+      if (voidedSales.length > 0) {
+        throw new Error(
+          `Voided retail sales can't be invoiced: ${listSales(voidedSales)}`,
+        );
+      }
+      const paidSales = sales.filter(
+        (sale) => sale.paymentStatus === PaymentStatus.PAID,
+      );
+      if (paidSales.length > 0) {
+        throw new Error(
+          `These retail sales are already paid: ${listSales(paidSales)}`,
+        );
       }
 
       const listIds = (matching: Order[]) =>
@@ -190,17 +242,31 @@ export class InvoiceService {
         throw new Error(`These orders are already paid: ${listIds(paid)}`);
       }
 
-      const existing = await InvoiceDetail.findAll({
-        where: { orderId: orderIds, voidedAt: null },
-        transaction: t,
-      });
+      const existing = orderIds.length
+        ? await InvoiceDetail.findAll({
+            where: { orderId: orderIds, voidedAt: null },
+            transaction: t,
+          })
+        : [];
       if (existing.length > 0) {
         const ids = existing.map((detail) => `#${detail.orderId}`).join(", ");
         throw new Error(`These orders are already on an invoice: ${ids}`);
       }
+      const existingSales = saleIds.length
+        ? await InvoiceDetail.findAll({
+            where: { retailSaleId: saleIds, voidedAt: null },
+            transaction: t,
+          })
+        : [];
+      if (existingSales.length > 0) {
+        const ids = existingSales
+          .map((detail) => `#${detail.retailSaleId}`)
+          .join(", ");
+        throw new Error(`These retail sales are already on an invoice: ${ids}`);
+      }
 
-      const totalCents = orders.reduce(
-        (sum, order) => sum + toCents(order.totalAmount),
+      const totalCents = [...orders, ...sales].reduce(
+        (sum, line) => sum + toCents(line.totalAmount),
         0,
       );
 
@@ -220,10 +286,18 @@ export class InvoiceService {
         { transaction: t },
       );
 
-      const invoiceDetailsData = orders.map((order) => ({
-        invoiceId: invoice.invoiceId,
-        orderId: order.orderId,
-      }));
+      const invoiceDetailsData = [
+        ...orders.map((order) => ({
+          invoiceId: invoice.invoiceId,
+          orderId: order.orderId,
+          retailSaleId: null,
+        })),
+        ...sales.map((sale) => ({
+          invoiceId: invoice.invoiceId,
+          orderId: null,
+          retailSaleId: sale.saleId,
+        })),
+      ];
 
       await InvoiceDetail.bulkCreate(invoiceDetailsData, { transaction: t });
 
@@ -283,16 +357,7 @@ export class InvoiceService {
           where: { invoiceId: invoice.invoiceId },
           transaction: t,
         });
-
-        if (details.length > 0) {
-          await Order.update(
-            { paymentStatus: PaymentStatus.PAID },
-            {
-              where: { orderId: details.map((detail) => detail.orderId) },
-              transaction: t,
-            },
-          );
-        }
+        await setLinesPaymentStatus(details, PaymentStatus.PAID, t);
       } else {
         invoice.status = InvoiceStatus.PARTIAL;
       }
@@ -429,15 +494,7 @@ export class InvoiceService {
           where: { invoiceId: invoice.invoiceId, voidedAt: null },
           transaction: t,
         });
-        if (details.length > 0) {
-          await Order.update(
-            { paymentStatus: PaymentStatus.UNPAID },
-            {
-              where: { orderId: details.map((detail) => detail.orderId) },
-              transaction: t,
-            },
-          );
-        }
+        await setLinesPaymentStatus(details, PaymentStatus.UNPAID, t);
       }
 
       return toPlain(payment!);
@@ -456,6 +513,31 @@ export class InvoiceService {
     return payments.map((p) => toPlain(p));
   }
 }
+
+/**
+ * Marks an invoice's orders and retail sales paid or unpaid. A retail sale
+ * keeps no payment method: its payment is on the invoice.
+ */
+const setLinesPaymentStatus = async (
+  details: InvoiceDetail[],
+  paymentStatus: PaymentStatus,
+  transaction: Transaction,
+) => {
+  const orderIds = details.flatMap((detail) => detail.orderId ?? []);
+  const saleIds = details.flatMap((detail) => detail.retailSaleId ?? []);
+  if (orderIds.length > 0) {
+    await Order.update(
+      { paymentStatus },
+      { where: { orderId: orderIds }, transaction },
+    );
+  }
+  if (saleIds.length > 0) {
+    await RetailSale.update(
+      { paymentStatus },
+      { where: { saleId: saleIds }, transaction },
+    );
+  }
+};
 
 const getSummary = async (where: InvoiceWhere) => {
   const openInvoices = await Invoice.findAll({

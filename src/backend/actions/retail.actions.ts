@@ -1,6 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
+import { z } from "zod";
 import { createProtectedAction } from "../lib/safe-action";
 import {
   RetailProductFormData,
@@ -87,5 +88,14 @@ export const voidRetailSaleAction = createProtectedAction({
     const result = await RetailSaleService.voidSale(id, input, ctx.user.userId);
     revalidateRetail(result.customerId);
     return result;
+  },
+});
+
+/** A customer's account sales that can still go on an invoice. */
+export const getUnbilledRetailSalesAction = createProtectedAction({
+  permission: "CREATE_INVOICE",
+  schema: z.number().int().positive(),
+  handler: async (_ctx, customerId: number) => {
+    return await RetailSaleService.getUnbilled(customerId);
   },
 });

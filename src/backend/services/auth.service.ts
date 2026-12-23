@@ -71,6 +71,11 @@ export class AuthService {
     if (user.isActive === false) {
       throw new AuthenticationError("This account has been deactivated");
     }
+    // A role the app no longer has, such as the old Delivery role, gets no
+    // session: every page would refuse it anyway.
+    if (!(Object.values(UserRole) as string[]).includes(user.role)) {
+      throw new AuthenticationError("This account can't sign in");
+    }
 
     const plainUser = toSafeUser(user);
     const userDTO = {

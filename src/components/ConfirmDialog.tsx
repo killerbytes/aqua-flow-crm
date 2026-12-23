@@ -21,6 +21,8 @@ export default function ConfirmDialog({
   actionButtonText = "Continue",
   open: controlledOpen,
   onOpenChange,
+  body,
+  disabled = false,
 }: {
   /** The element that opens the dialog. Leave out when passing `open`. */
   children?: React.ReactElement;
@@ -33,6 +35,10 @@ export default function ConfirmDialog({
   /** For opening the dialog from elsewhere, such as a menu item. */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Inputs shown between the description and the buttons. */
+  body?: React.ReactNode;
+  /** Keeps the confirm button off, such as until a required choice is made. */
+  disabled?: boolean;
 }) {
   const [innerOpen, setInnerOpen] = useState(false);
   const open = controlledOpen ?? innerOpen;
@@ -57,9 +63,13 @@ export default function ConfirmDialog({
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
+        {body}
         <AlertDialogFooter>
           <AlertDialogCancel>Cancel</AlertDialogCancel>
-          <AlertDialogAction disabled={isLoading} onClick={handleConfirm}>
+          <AlertDialogAction
+            disabled={isLoading || disabled}
+            onClick={handleConfirm}
+          >
             {isLoading && (
               <Loader2Icon className="animate-spin" aria-hidden="true" />
             )}

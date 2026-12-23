@@ -30,6 +30,7 @@ import {
   OrderService,
   ProductService,
   RetailProductService,
+  RiderService,
 } from "../services";
 import { InventoryService } from "../services/inventory.service";
 import { markDbInitialized } from "./database";
@@ -296,6 +297,11 @@ async function seedForTest(options?: { refDate?: Date }) {
   // Seed Customers
   for (const cust of seedData.customers) {
     await CustomerService.create(cust);
+  }
+
+  // Seed Riders, so orders can go out for delivery on a fresh database.
+  for (const name of ["Rico Rider", "Lena Lakad", "Pepe Padyak"]) {
+    await RiderService.create({ name });
   }
 
   await InventoryService.createAdjustment({

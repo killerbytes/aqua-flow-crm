@@ -4,6 +4,7 @@ import { checkPermission, PermissionAction } from "@/backend/rbac/permissions";
 import { useSessionUser } from "../auth/SessionUser";
 import { cx } from "class-variance-authority";
 import {
+  Bike,
   FileChartColumn,
   LayoutDashboard,
   Receipt,
@@ -72,6 +73,9 @@ export default function Sidebar() {
       : []),
     ...(can("VIEW_INVOICES")
       ? [{ name: "Invoices", href: "/invoices", icon: Receipt }]
+      : []),
+    ...(can("MANAGE_RIDERS")
+      ? [{ name: "Riders", href: "/riders", icon: Bike }]
       : []),
     ...(can("VIEW_REPORTS")
       ? [

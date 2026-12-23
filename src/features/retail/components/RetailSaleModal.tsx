@@ -24,6 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "@/components/ui/toast";
 import { OrderCustomerLookupButton } from "@/features/orders/components/OrderCustomerLookupButton";
@@ -31,6 +32,7 @@ import {
   CustomerStatus,
   PAYMENT_METHOD_LABELS,
   PaymentMethod,
+  WALK_IN_CUSTOMER_NAME,
 } from "@/lib/definitions";
 import { fromCents, formatPeso, toCents } from "@/lib/money";
 import { useUIStore } from "@/store/uiStore";
@@ -242,6 +244,7 @@ const RetailSaleModalContent = () => {
       customerId: undefined,
       items: [UNSET_ITEM],
       discount: undefined,
+      chargeToAccount: false,
       paymentMethod: PaymentMethod.CASH,
       paymentNotes: "",
     },
@@ -269,12 +272,22 @@ const RetailSaleModalContent = () => {
   const discount = useWatch({ control, name: "discount" });
   const customerId = useWatch({ control, name: "customerId" });
   const customer = lookupCustomers.find((c) => c.customerId === customerId);
+  // Only a customer on record can be charged, never the walk-in account. The
+  // switch's value is ignored once the customer can't be charged.
+  const canCharge = !!customerId && customer?.name !== WALK_IN_CUSTOMER_NAME;
+  const chargeToAccount =
+    useWatch({ control, name: "chargeToAccount" }) === true && canCharge;
   const isInactiveCustomer = customer?.status === CustomerStatus.INACTIVE;
   const bill = billOf(items, products, discount);
 
   const onSubmit = (data: RetailSaleFormData) => {
     startTransition(async () => {
-      const res = await createRetailSaleAction(data);
+      // An account sale has no payment method until its invoice is paid.
+      const res = await createRetailSaleAction(
+        chargeToAccount
+          ? { ...data, chargeToAccount, paymentMethod: undefined }
+          : { ...data, chargeToAccount },
+      );
       if (!res.success) {
         const fieldError = Object.values(res.fieldErrors ?? {}).flat()[0];
         toast.add({
@@ -286,7 +299,7 @@ const RetailSaleModalContent = () => {
       }
       toast.add({
         type: "success",
-        title: `Retail sale #${res.data.saleId} recorded: ${formatPeso(res.data.totalAmount)}`,
+        title: `Retail sale #${res.data.saleId} recorded: ${formatPeso(res.data.totalAmount)}${chargeToAccount ? " charged to account" : ""}`,
       });
       setRetailSaleModalOpen(false);
       router.refresh();
@@ -319,7 +332,11 @@ const RetailSaleModalContent = () => {
               variant="ghost"
               size="icon"
               aria-label="Back to walk-in"
-              onClick={() => setValue("customerId", undefined)}
+              onClick={() => {
+                setValue("customerId", undefined);
+                // The walk-in account can't be charged.
+                setValue("chargeToAccount", false);
+              }}
             >
               <X />
             </Button>
@@ -374,7 +391,7 @@ const RetailSaleModalContent = () => {
         />
         <div className="flex items-center justify-between border-t pt-2">
           <span className="text-xs font-medium text-muted-foreground">
-            Total to collect
+            {chargeToAccount ? "Total charged to account" : "Total to collect"}
           </span>
           <span className="text-2xl font-bold text-green-500">
             {formatPeso(bill.total)}
@@ -382,6 +399,26 @@ const RetailSaleModalContent = () => {
         </div>
       </div>
 
+      {canCharge && (
+        <Controller
+          name="chargeToAccount"
+          control={control}
+          render={({ field }) => (
+            <Field orientation="horizontal">
+              <Switch
+                id="retail-sale-charge"
+                checked={!!field.value}
+                onCheckedChange={field.onChange}
+              />
+              <FieldLabel htmlFor="retail-sale-charge">
+                Charge to account (unpaid, put on an invoice later)
+              </FieldLabel>
+            </Field>
+          )}
+        />
+      )}
+
+      {!chargeToAccount && (
       <Controller
         name="paymentMethod"
         control={control}
@@ -408,6 +445,7 @@ const RetailSaleModalContent = () => {
           </Field>
         )}
       />
+      )}
 
       <Controller
         name="paymentNotes"
@@ -459,7 +497,7 @@ export const RetailSaleModal = () => {
           Retail Sale
         </>
       }
-      description="Sell brand-new items over the counter. The sale is paid in full now and the units leave stock."
+      description="Sell brand-new items over the counter. The units leave stock now. The sale is paid in full, or charged to a customer's account and invoiced later."
       isOpen={isRetailSaleModalOpen}
       onClose={() => setRetailSaleModalOpen(false)}
     >

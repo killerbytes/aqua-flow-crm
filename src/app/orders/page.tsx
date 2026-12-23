@@ -1,7 +1,11 @@
 import { requirePagePermission } from "@/backend/auth/context";
 import { initDatabase } from "@/backend/db/database";
 import { checkPermission } from "@/backend/rbac/permissions";
-import { OrderService, type OrderListPage } from "@/backend/services";
+import {
+  OrderService,
+  RiderService,
+  type OrderListPage,
+} from "@/backend/services";
 import { RoleGuard } from "@/components/auth/RoleGuard";
 import PageHeader from "@/components/shared/PageHeader";
 import { Card, CardContent } from "@/components/ui/card";
@@ -16,7 +20,7 @@ import {
   PaymentStatus,
   UserRole,
 } from "@/lib/definitions";
-import { endOfBusinessDay, startOfBusinessDay } from "@/lib/business-time";
+import { endOfBusinessDay, startOfBusinessWeek } from "@/lib/business-time";
 import { parsePageParams } from "@/lib/pagination";
 import { cn } from "@/lib/utils";
 import {
@@ -40,11 +44,13 @@ interface OrdersPageProps {
     limit?: string;
     startDate?: string;
     endDate?: string;
-    /** `all` turns off the default of showing today. */
+    /** `all` turns off the default of showing this week. */
     range?: string;
     status?: string;
     customerId?: number;
     paymentStatus?: PaymentStatus;
+    /** Only this rider's orders. */
+    riderId?: string;
     sort?: string;
     order?: "ASC" | "DESC";
   }>;
@@ -70,14 +76,14 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   const params = await searchParams;
 
   const { page, limit } = parsePageParams(params);
-  // With no dates in the URL the list shows today, unless `range=all` asks
-  // for every date.
+  // With no dates in the URL the list shows this week (Monday through today),
+  // unless `range=all` asks for every date.
   const allTime = params?.range === "all";
   const hasDateParams = Boolean(params?.startDate || params?.endDate);
   const now = new Date();
   const startDate =
     params?.startDate ||
-    (allTime || hasDateParams ? "" : String(startOfBusinessDay(now).getTime()));
+    (allTime || hasDateParams ? "" : String(startOfBusinessWeek(now).getTime()));
   const endDate =
     params?.endDate ||
     (allTime || hasDateParams ? "" : String(endOfBusinessDay(now).getTime()));
@@ -88,6 +94,8 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
   const status = Object.values(OrderStatus).find(
     (value) => value === params?.status,
   );
+  const riderId = Number(params?.riderId) || undefined;
+  const rider = riderId ? await RiderService.get(riderId) : undefined;
 
   try {
     orders = await OrderService.getAll({
@@ -99,6 +107,7 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
         startDate,
         endDate,
         paymentStatus: params?.paymentStatus,
+        riderId,
       },
       sort,
       order,
@@ -258,7 +267,11 @@ export default async function OrdersPage({ searchParams }: OrdersPageProps) {
 
       <Card>
         <CardContent className="space-y-4">
-          <OrderListFilter startDate={startDate} endDate={endDate} />
+          <OrderListFilter
+            startDate={startDate}
+            endDate={endDate}
+            riderName={rider?.name}
+          />
           <OrderList orders={orders} />
         </CardContent>
       </Card>

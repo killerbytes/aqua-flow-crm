@@ -5,6 +5,7 @@ import * as invoiceActions from "../../../src/backend/actions/invoice.actions";
 import * as orderActions from "../../../src/backend/actions/order.actions";
 import * as productActions from "../../../src/backend/actions/product.actions";
 import * as retailActions from "../../../src/backend/actions/retail.actions";
+import * as riderActions from "../../../src/backend/actions/rider.actions";
 import type { ActionResponse } from "../../../src/backend/lib/safe-action";
 import { AuthService } from "../../../src/backend/services/auth.service";
 import { CustomerService } from "../../../src/backend/services/customer.service";
@@ -17,6 +18,7 @@ import {
   RetailProductService,
   RetailSaleService,
 } from "../../../src/backend/services/retail.service";
+import { RiderService } from "../../../src/backend/services/rider.service";
 import {
   EquipmentActionType,
   InventoryAdjustmentType,
@@ -46,12 +48,12 @@ vi.mock("../../../src/backend/services/invoice.service");
 vi.mock("../../../src/backend/services/order.service");
 vi.mock("../../../src/backend/services/product.service");
 vi.mock("../../../src/backend/services/retail.service");
+vi.mock("../../../src/backend/services/rider.service");
 
-const { ADMIN, MANAGER, CASHIER, DELIVERY } = UserRole;
+const { ADMIN, MANAGER, CASHIER } = UserRole;
 const ADMIN_ONLY = [ADMIN];
 const MANAGERS = [ADMIN, MANAGER];
 const OFFICE = [ADMIN, MANAGER, CASHIER];
-const EVERYONE = [ADMIN, MANAGER, CASHIER, DELIVERY];
 
 const reason = { reason: "Entered twice" };
 const items = [{ productId: 1, quantity: 1, discount: 0 }];
@@ -168,7 +170,7 @@ const ACTIONS: Record<string, Case> = {
 
   // Orders
   getOrdersAction: {
-    roles: EVERYONE,
+    roles: OFFICE,
     run: () => orderActions.getOrdersAction({}),
     reaches: OrderService.getAll,
   },
@@ -194,7 +196,7 @@ const ACTIONS: Record<string, Case> = {
     reaches: OrderService.update,
   },
   updateOrderStatusAction: {
-    roles: EVERYONE,
+    roles: OFFICE,
     run: () =>
       orderActions.updateOrderStatusAction(1, OrderStatus.OUT_FOR_DELIVERY),
     reaches: OrderService.updateStatus,
@@ -290,6 +292,28 @@ const ACTIONS: Record<string, Case> = {
     run: () => retailActions.voidRetailSaleAction(1, reason),
     reaches: RetailSaleService.voidSale,
   },
+  getUnbilledRetailSalesAction: {
+    roles: OFFICE,
+    run: () => retailActions.getUnbilledRetailSalesAction(1),
+    reaches: RetailSaleService.getUnbilled,
+  },
+
+  // Riders
+  getActiveRidersAction: {
+    roles: OFFICE,
+    run: () => riderActions.getActiveRidersAction(),
+    reaches: RiderService.getActive,
+  },
+  createRiderAction: {
+    roles: OFFICE,
+    run: () => riderActions.createRiderAction({ name: "Rita Rider" }),
+    reaches: RiderService.create,
+  },
+  updateRiderAction: {
+    roles: OFFICE,
+    run: () => riderActions.updateRiderAction(1, { isActive: false }),
+    reaches: RiderService.update,
+  },
 };
 
 /** loginAction is how a session starts, so it has no permission to check. */
@@ -308,6 +332,7 @@ describe("Unit - Server Action Permissions", () => {
       orderActions,
       productActions,
       retailActions,
+      riderActions,
     ].flatMap((module) =>
       Object.entries(module)
         .filter(([, value]) => typeof value === "function")
@@ -320,7 +345,7 @@ describe("Unit - Server Action Permissions", () => {
   });
 
   const cases = Object.entries(ACTIONS).flatMap(([name, action]) =>
-    EVERYONE.map((role) => ({
+    Object.values(UserRole).map((role) => ({
       name,
       role,
       allowed: action.roles.includes(role),
